@@ -1,0 +1,1 @@
+{"version":2,"defects":[],"times":{"Tests\\Feature\\ApiEndpointsTest::testHealthEndpointReturnsSuccessEnvelope":0.03,"Tests\\Feature\\ApiEndpointsTest::testCorsPreflightReturnsNoContentWithHeaders":0.004}}
