@@ -6,6 +6,7 @@ import '../../../shared/widgets/placeholder_feature_page.dart';
 import '../../auth/view_models/auth_view_model.dart';
 import '../../home/view_models/home_view_model.dart';
 import '../../home/views/home_page.dart';
+import '../../profile/views/profile_page.dart';
 
 /// Root navigation shell with the 5 Revora tabs (Beranda, Jelajah, Jual, Chat, Profil).
 class MainShellPage extends StatefulWidget {
@@ -13,11 +14,13 @@ class MainShellPage extends StatefulWidget {
     super.key,
     this.productRepository = const LocalMockProductRepository(),
     this.currentUser,
+    this.onUserUpdated,
     this.onLogout,
   });
 
   final ProductRepository productRepository;
   final AuthUser? currentUser;
+  final ValueChanged<AuthUser>? onUserUpdated;
   final VoidCallback? onLogout;
 
   @override
@@ -32,6 +35,10 @@ class _MainShellPageState extends State<MainShellPage> {
   void initState() {
     super.initState();
     _homeViewModel = HomeViewModel(repository: widget.productRepository);
+    final initialCity = widget.currentUser?.city;
+    if (initialCity != null && initialCity.isNotEmpty) {
+      _homeViewModel.selectCity(initialCity);
+    }
   }
 
   @override
@@ -75,14 +82,20 @@ class _MainShellPageState extends State<MainShellPage> {
             'Daftar percakapan antara pembeli dan penjual akan disambungkan pada tahap berikutnya.',
         icon: Icons.chat_bubble_outline_rounded,
       ),
-      PlaceholderFeaturePage(
-        title: widget.currentUser?.name ?? 'Profil',
-        subtitle: widget.currentUser != null
-            ? '${widget.currentUser!.email}\nPengaturan akun, wishlist, daftar barang saya, dan riwayat scan akan hadir pada tahap berikutnya.'
-            : 'Pengaturan akun, wishlist, daftar barang saya, dan riwayat scan akan hadir pada tahap berikutnya.',
-        icon: Icons.person_outline_rounded,
-        actionLabel: widget.onLogout != null ? 'Keluar Akun' : null,
-        onAction: widget.onLogout,
+      ListenableBuilder(
+        listenable: _homeViewModel,
+        builder: (context, _) {
+          return ProfilePage(
+            currentUser: widget.currentUser,
+            activeCity: _homeViewModel.selectedCity,
+            favoriteProducts: _homeViewModel.favoriteProducts,
+            onCityChanged: _homeViewModel.selectCity,
+            onToggleFavorite: _homeViewModel.toggleFavorite,
+            onOpenSellTab: () => _selectTab(2),
+            onUpdateUser: widget.onUserUpdated,
+            onLogout: widget.onLogout,
+          );
+        },
       ),
     ];
 
