@@ -2,15 +2,108 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:revora/app.dart';
+import 'package:revora/features/auth/view_models/auth_view_model.dart';
+
+const AuthUser _testUser = AuthUser(
+  name: 'Feryanto Pratama',
+  email: 'feryanto@revora.id',
+);
 
 void main() {
+  testWidgets('Renders Revora Masuk & Daftar screen matching reference', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 884));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const RevoraApp());
+
+    expect(find.text('Revora'), findsOneWidget);
+    expect(
+      find.text('Jual beli barang bekas layak pakai lebih mudah dan terpercaya.'),
+      findsOneWidget,
+    );
+    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.text('Daftar'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Kata sandi'), findsOneWidget);
+    expect(find.text('Lupa sandi?'), findsOneWidget);
+    expect(find.text('Masuk ke Akun'), findsOneWidget);
+    expect(find.text('Nama lengkap'), findsNothing);
+
+    await tester.tap(find.text('Daftar'));
+    await tester.pump();
+
+    expect(find.text('Nama lengkap'), findsOneWidget);
+    expect(find.text('Buat Akun Baru'), findsOneWidget);
+    expect(find.text('Lupa sandi?'), findsNothing);
+  });
+
+  testWidgets('Auth screen validates inputs, toggles password, and signs in', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 884));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const RevoraApp());
+
+    // Empty login submit shows validation messages.
+    await tester.tap(find.text('Masuk ke Akun'));
+    await tester.pump();
+    expect(find.text('Email wajib diisi'), findsOneWidget);
+    expect(find.text('Kata sandi wajib diisi'), findsOneWidget);
+
+    // Toggle password visibility.
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.pump();
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+
+    // Register validates password length and transitions to MainShellPage.
+    await tester.tap(find.text('Daftar'));
+    await tester.pump();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('register-name-field')),
+      'Rahman Pratama',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('register-email-field')),
+      'rahman@email.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('register-password-field')),
+      '12345',
+    );
+    await tester.tap(find.text('Buat Akun Baru'));
+    await tester.pump();
+    expect(find.text('Kata sandi minimal 8 karakter'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('register-password-field')),
+      'rahasia123',
+    );
+    await tester.tap(find.text('Buat Akun Baru'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rekomendasi untukmu'), findsOneWidget);
+
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    expect(find.text('Rahman Pratama'), findsOneWidget);
+
+    await tester.tap(find.text('Keluar Akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk ke Akun'), findsOneWidget);
+  });
+
   testWidgets('Renders Revora Beranda layout matching reference', (
     WidgetTester tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const RevoraApp());
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
 
     expect(find.text('Revora'), findsOneWidget);
     expect(find.text('Banjarmasin'), findsOneWidget);
@@ -35,7 +128,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const RevoraApp());
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
 
     expect(find.text('4 barang'), findsOneWidget);
 
@@ -57,7 +150,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const RevoraApp());
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
 
     expect(find.byIcon(Icons.favorite), findsNothing);
     await tester.tap(find.byIcon(Icons.favorite_border).first);

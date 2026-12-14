@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/repositories/product_repository.dart';
 import '../../../shared/widgets/placeholder_feature_page.dart';
+import '../../auth/view_models/auth_view_model.dart';
 import '../../home/view_models/home_view_model.dart';
 import '../../home/views/home_page.dart';
 
@@ -11,9 +12,13 @@ class MainShellPage extends StatefulWidget {
   const MainShellPage({
     super.key,
     this.productRepository = const LocalMockProductRepository(),
+    this.currentUser,
+    this.onLogout,
   });
 
   final ProductRepository productRepository;
+  final AuthUser? currentUser;
+  final VoidCallback? onLogout;
 
   @override
   State<MainShellPage> createState() => _MainShellPageState();
@@ -70,11 +75,14 @@ class _MainShellPageState extends State<MainShellPage> {
             'Daftar percakapan antara pembeli dan penjual akan disambungkan pada tahap berikutnya.',
         icon: Icons.chat_bubble_outline_rounded,
       ),
-      const PlaceholderFeaturePage(
-        title: 'Profil',
-        subtitle:
-            'Pengaturan akun, wishlist, daftar barang saya, dan riwayat scan akan hadir pada tahap berikutnya.',
+      PlaceholderFeaturePage(
+        title: widget.currentUser?.name ?? 'Profil',
+        subtitle: widget.currentUser != null
+            ? '${widget.currentUser!.email}\nPengaturan akun, wishlist, daftar barang saya, dan riwayat scan akan hadir pada tahap berikutnya.'
+            : 'Pengaturan akun, wishlist, daftar barang saya, dan riwayat scan akan hadir pada tahap berikutnya.',
         icon: Icons.person_outline_rounded,
+        actionLabel: widget.onLogout != null ? 'Keluar Akun' : null,
+        onAction: widget.onLogout,
       ),
     ];
 

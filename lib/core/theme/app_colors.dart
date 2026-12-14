@@ -16,4 +16,14 @@ abstract final class AppColors {
   static const Color textMuted = Color(0xFF9A9093);
 
   static const Color shadow = Color(0x0D1A1617);
+
+  // Auth screen palette matching the Revora HTML reference.
+  static const Color authPrimary = Color(0xFF780026);
+  static const Color authPrimaryHover = Color(0xFF9F1239);
+  static const Color authSurface = Color(0xFFFFF8F7);
+  static const Color authTabTrack = Color(0xFFFFF0F0);
+  static const Color authOnSurface = Color(0xFF251819);
+  static const Color authOnSurfaceVariant = Color(0xFF594143);
+  static const Color authOutlineVariant = Color(0xFFE0BEC1);
+  static const Color authError = Color(0xFFBA1A1A);
 }

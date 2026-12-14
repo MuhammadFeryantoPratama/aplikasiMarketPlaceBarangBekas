@@ -9,11 +9,15 @@ class PlaceholderFeaturePage extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +61,23 @@ class PlaceholderFeaturePage extends StatelessWidget {
                   height: 1.45,
                 ),
               ),
+              if (actionLabel != null && onAction != null) ...<Widget>[
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: Text(actionLabel!),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.border),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
