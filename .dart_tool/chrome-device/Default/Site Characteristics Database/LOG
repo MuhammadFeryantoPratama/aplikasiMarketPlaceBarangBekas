@@ -1,3 +1,9 @@
-2026/12/14-21:11:26.774 2154 Reusing MANIFEST C:\Users\muham\AppData\Local\Temp\flutter_tools.ae38bd12\flutter_tools_chrome_device.c6e2abde\Default\Site Characteristics Database/MANIFEST-000001
-2026/12/14-21:11:26.775 2154 Recovering log #3
-2026/12/14-21:11:26.775 2154 Reusing old log C:\Users\muham\AppData\Local\Temp\flutter_tools.ae38bd12\flutter_tools_chrome_device.c6e2abde\Default\Site Characteristics Database/000003.log 
+2026/12/14-22:10:29.987 37ec Reusing MANIFEST C:\Users\Acer\AppData\Local\Temp\flutter_tools.efe8daec\flutter_tools_chrome_device.4d1b525f\Default\Site Characteristics Database/MANIFEST-000001
+2026/12/14-22:10:29.989 412c Compacting 4@0 + 0@1 files
+2026/12/14-22:10:29.993 412c Generated table #11@0: 2 keys, 194 bytes
+2026/12/14-22:10:29.993 412c Compacted 4@0 + 0@1 files => 194 bytes
+2026/12/14-22:10:29.994 412c compacted to: files[ 0 1 0 0 0 0 0 ]
+2026/12/14-22:10:29.995 412c Delete type=2 #4
+2026/12/14-22:10:29.995 412c Delete type=2 #6
+2026/12/14-22:10:29.995 412c Delete type=2 #7
+2026/12/14-22:10:29.995 412c Delete type=2 #8

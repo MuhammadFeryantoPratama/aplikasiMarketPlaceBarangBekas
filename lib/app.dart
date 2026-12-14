@@ -34,6 +34,12 @@ class _RevoraAppState extends State<RevoraApp> {
     });
   }
 
+  void _handleUserUpdated(AuthUser updatedUser) {
+    setState(() {
+      _currentUser = updatedUser;
+    });
+  }
+
   void _handleLogout() {
     setState(() {
       _currentUser = null;
@@ -50,6 +56,7 @@ class _RevoraAppState extends State<RevoraApp> {
           ? AuthPage(onAuthenticated: _handleAuthenticated)
           : MainShellPage(
               currentUser: _currentUser,
+              onUserUpdated: _handleUserUpdated,
               onLogout: _handleLogout,
             ),
     );
