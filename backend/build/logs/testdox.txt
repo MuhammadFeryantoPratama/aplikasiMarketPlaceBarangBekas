@@ -1,4 +1,5 @@
 Api Endpoints (Tests\Feature\ApiEndpoints)
  [x] Health endpoint returns success envelope
  [x] Cors preflight returns no content with headers
+ [x] Token service signs and verifies claims
 

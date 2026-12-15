@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:revora/app.dart';
-import 'package:revora/features/auth/view_models/auth_view_model.dart';
+import 'package:revora/app/models/auth_user.dart';
 
 const AuthUser _testUser = AuthUser(
   name: 'Feryanto Pratama',
@@ -159,7 +159,8 @@ void main() {
 
     await tester.tap(find.text('Foto & Jual'));
     await tester.pump();
-    expect(find.text('Jual Barang (Smart Listing)'), findsOneWidget);
+    expect(find.text('Jual Barang'), findsOneWidget);
+    expect(find.text('Terbitkan Barang'), findsOneWidget);
 
     await tester.tap(find.text('Profil'));
     await tester.pump();
@@ -221,5 +222,97 @@ void main() {
 
     expect(find.text('Feryanto P.'), findsOneWidget);
     expect(find.text('@feryanto_id · Banjarmasin'), findsOneWidget);
+  });
+
+  testWidgets('Detail Produk, Keranjang, and Serah Terima COD QR flow works', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
+
+    // Open Product Detail from Beranda.
+    await tester.tap(find.text('Sony WH-1000XM4 Wireless'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Deskripsi Barang'), findsOneWidget);
+    expect(find.text('Chat Penjual'), findsOneWidget);
+
+    // Open Cart and place a COD order to reach Serah Terima COD.
+    await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Keranjang Belanja'), findsOneWidget);
+    await tester.tap(find.textContaining('Buat Pesanan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Serah Terima COD'), findsOneWidget);
+    expect(find.text('Tunjukkan QR ke Pembeli'), findsOneWidget);
+
+    await tester.tap(find.text('Scan QR Pembeli'));
+    await tester.pump();
+    await tester.tap(find.text('Simulasi Scan QR Berhasil'));
+    await tester.pump();
+
+    expect(find.text('Selesai'), findsOneWidget);
+  });
+
+  testWidgets('Jelajah, Chat Penjual, Jual Barang, and Barang Saya work', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
+
+    // Jelajah tab shows all active listings.
+    await tester.tap(find.text('Jelajah'));
+    await tester.pump();
+    expect(find.text('Jelajah Barang'), findsOneWidget);
+    expect(find.text('6 barang ditemukan'), findsOneWidget);
+
+    // Chat tab opens conversation and sends message.
+    await tester.tap(find.text('Chat'));
+    await tester.pump();
+    await tester.tap(find.text('Ucup Pratama').first);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('chat-input-field')),
+      'Siap ketemu sore ini!',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('chat-send-button')));
+    await tester.pump();
+    expect(find.text('Siap ketemu sore ini!'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Sell tab applies Smart Listing suggestion and publishes item.
+    await tester.tap(find.text('Jual'));
+    await tester.pump();
+    await tester.tap(find.text('Terapkan Saran'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('sell-title-field')),
+      'Headphone Test Revora',
+    );
+    await tester.ensureVisible(find.text('Terbitkan Barang'));
+    await tester.tap(find.text('Terbitkan Barang'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Headphone Test Revora'), findsWidgets);
+
+    // Profil -> Barang Saya displays newly published listing.
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Headphone Test Revora'), findsOneWidget);
+    await tester.tap(find.text('Tandai Terjual'));
+    await tester.pump();
+    expect(find.text('Terjual (1)'), findsOneWidget);
   });
 }

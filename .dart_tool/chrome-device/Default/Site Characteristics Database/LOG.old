@@ -1,16 +1,1 @@
-<<<<<<< HEAD
-2026/12/14-21:11:26.774 2154 Reusing MANIFEST C:\Users\muham\AppData\Local\Temp\flutter_tools.ae38bd12\flutter_tools_chrome_device.c6e2abde\Default\Site Characteristics Database/MANIFEST-000001
-2026/12/14-21:11:26.775 2154 Recovering log #3
-2026/12/14-21:11:26.775 2154 Reusing old log C:\Users\muham\AppData\Local\Temp\flutter_tools.ae38bd12\flutter_tools_chrome_device.c6e2abde\Default\Site Characteristics Database/000003.log 
-=======
-2026/12/14-22:10:29.929 37ec Log #3: 6 ops saved to Table #7 OK
-2026/12/14-22:10:29.943 37ec Archiving C:\Users\Acer\AppData\Local\Temp\flutter_tools.efe8daec\flutter_tools_chrome_device.4d1b525f\Default\Site Characteristics Database/000003.log: OK
-2026/12/14-22:10:29.946 37ec Log #6: 2 ops saved to Table #8 OK
-2026/12/14-22:10:29.950 37ec Archiving C:\Users\Acer\AppData\Local\Temp\flutter_tools.efe8daec\flutter_tools_chrome_device.4d1b525f\Default\Site Characteristics Database/000006.log: OK
-2026/12/14-22:10:29.950 37ec Table #4: 6 entries OK
-2026/12/14-22:10:29.951 37ec Table #6: 6 entries OK
-2026/12/14-22:10:29.951 37ec Table #7: 6 entries OK
-2026/12/14-22:10:29.951 37ec Table #8: 2 entries OK
-2026/12/14-22:10:29.966 37ec Archiving C:\Users\Acer\AppData\Local\Temp\flutter_tools.efe8daec\flutter_tools_chrome_device.4d1b525f\Default\Site Characteristics Database/MANIFEST-000001: OK
-2026/12/14-22:10:29.979 37ec **** Repaired leveldb C:\Users\Acer\AppData\Local\Temp\flutter_tools.efe8daec\flutter_tools_chrome_device.4d1b525f\Default\Site Characteristics Database; recovered 4 files; 1144 bytes. Some data may have been lost. ****
->>>>>>> a078eac5306403a75b3b441e030d894b5fa29aea
+2026/12/15-12:08:26.359 727c Reusing MANIFEST C:\Users\muham\AppData\Local\Temp\flutter_tools.23db2e9a\flutter_tools_chrome_device.760bb43\Default\Site Characteristics Database/MANIFEST-000001

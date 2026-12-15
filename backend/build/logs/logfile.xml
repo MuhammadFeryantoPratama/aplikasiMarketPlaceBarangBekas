@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <testsuites>
-  <testsuite name="Tests\Feature\ApiEndpointsTest" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" tests="2" assertions="6" errors="0" failures="0" skipped="0" time="0.048529">
-    <testcase name="testHealthEndpointReturnsSuccessEnvelope" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" line="12" class="Tests\Feature\ApiEndpointsTest" classname="Tests.Feature.ApiEndpointsTest" assertions="3" time="0.043908"/>
-    <testcase name="testCorsPreflightReturnsNoContentWithHeaders" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" line="27" class="Tests\Feature\ApiEndpointsTest" classname="Tests.Feature.ApiEndpointsTest" assertions="3" time="0.004621"/>
+  <testsuite name="Tests\Feature\ApiEndpointsTest" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" tests="3" assertions="10" errors="0" failures="0" skipped="0" time="0.156011">
+    <testcase name="testHealthEndpointReturnsSuccessEnvelope" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" line="13" class="Tests\Feature\ApiEndpointsTest" classname="Tests.Feature.ApiEndpointsTest" assertions="3" time="0.137821"/>
+    <testcase name="testCorsPreflightReturnsNoContentWithHeaders" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" line="28" class="Tests\Feature\ApiEndpointsTest" classname="Tests.Feature.ApiEndpointsTest" assertions="3" time="0.008249"/>
+    <testcase name="testTokenServiceSignsAndVerifiesClaims" file="C:\Users\muham\Documents\pemob\aplikasiMarketPlaceBarangBekas\backend\tests\feature\ApiEndpointsTest.php" line="40" class="Tests\Feature\ApiEndpointsTest" classname="Tests.Feature.ApiEndpointsTest" assertions="4" time="0.009942"/>
   </testsuite>
 </testsuites>

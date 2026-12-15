@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-2026/12/14-21:11:26.759 5fd8 Reusing MANIFEST C:\Users\muham\AppData\Local\Temp\flutter_tools.ae38bd12\flutter_tools_chrome_device.c6e2abde\Default\Service Worker\Database/MANIFEST-000001
-2026/12/14-21:11:26.761 5fd8 Recovering log #3
-2026/12/14-21:11:26.762 5fd8 Reusing old log C:\Users\muham\AppData\Local\Temp\flutter_tools.ae38bd12\flutter_tools_chrome_device.c6e2abde\Default\Service Worker\Database/000003.log 
-=======
-2026/12/14-21:48:26.129 44fc Creating DB C:\Users\Acer\AppData\Local\Temp\flutter_tools.77f597df\flutter_tools_chrome_device.79bdd977\Default\Service Worker\Database since it was missing.
-2026/12/14-21:48:26.159 44fc Reusing MANIFEST C:\Users\Acer\AppData\Local\Temp\flutter_tools.77f597df\flutter_tools_chrome_device.79bdd977\Default\Service Worker\Database/MANIFEST-000001
->>>>>>> a078eac5306403a75b3b441e030d894b5fa29aea
+2026/12/15-12:08:26.319 22ac Reusing MANIFEST C:\Users\muham\AppData\Local\Temp\flutter_tools.23db2e9a\flutter_tools_chrome_device.760bb43\Default\Service Worker\Database/MANIFEST-000001
+2026/12/15-12:08:26.320 22ac Recovering log #3
+2026/12/15-12:08:26.321 22ac Reusing old log C:\Users\muham\AppData\Local\Temp\flutter_tools.23db2e9a\flutter_tools_chrome_device.760bb43\Default\Service Worker\Database/000003.log 

@@ -15,6 +15,12 @@ class CreateProductsTable extends Migration
                 'unsigned'       => true,
                 'auto_increment' => true,
             ],
+            'user_id' => [
+                'type'       => 'INT',
+                'constraint' => 11,
+                'unsigned'   => true,
+                'null'       => true,
+            ],
             'category_id' => [
                 'type'       => 'INT',
                 'constraint' => 11,
@@ -50,10 +56,19 @@ class CreateProductsTable extends Migration
                 'constraint' => 100,
                 'null'       => true,
             ],
+            'barcode' => [
+                'type'       => 'VARCHAR',
+                'constraint' => 80,
+                'null'       => true,
+            ],
             'image_url' => [
                 'type'       => 'VARCHAR',
                 'constraint' => 255,
                 'null'       => true,
+            ],
+            'tags' => [
+                'type' => 'TEXT',
+                'null' => true,
             ],
             'is_recommended' => [
                 'type'       => 'TINYINT',
@@ -81,7 +96,10 @@ class CreateProductsTable extends Migration
         ]);
 
         $this->forge->addKey('id', true);
+        $this->forge->addKey('user_id');
         $this->forge->addKey('category_id');
+        $this->forge->addKey('barcode');
+        $this->forge->addForeignKey('user_id', 'users', 'id', 'SET NULL', 'CASCADE');
         $this->forge->addForeignKey('category_id', 'categories', 'id', 'CASCADE', 'RESTRICT');
         $this->forge->createTable('products', true);
     }

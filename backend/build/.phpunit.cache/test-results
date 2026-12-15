@@ -1,1 +1,1 @@
-{"version":2,"defects":[],"times":{"Tests\\Feature\\ApiEndpointsTest::testHealthEndpointReturnsSuccessEnvelope":0.03,"Tests\\Feature\\ApiEndpointsTest::testCorsPreflightReturnsNoContentWithHeaders":0.004}}
+{"version":2,"defects":[],"times":{"Tests\\Feature\\ApiEndpointsTest::testHealthEndpointReturnsSuccessEnvelope":0.103,"Tests\\Feature\\ApiEndpointsTest::testCorsPreflightReturnsNoContentWithHeaders":0.007,"Tests\\Feature\\ApiEndpointsTest::testTokenServiceSignsAndVerifiesClaims":0.009}}

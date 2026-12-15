@@ -13,6 +13,7 @@ class ProductModel extends Model
     protected $useTimestamps    = true;
 
     protected $allowedFields = [
+        'user_id',
         'category_id',
         'title',
         'description',
@@ -21,7 +22,9 @@ class ProductModel extends Model
         'location',
         'brand',
         'model',
+        'barcode',
         'image_url',
+        'tags',
         'is_recommended',
         'is_latest',
         'status',

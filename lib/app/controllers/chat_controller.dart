@@ -1,0 +1,352 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+
+import '../models/chat_models.dart';
+import '../models/product.dart';
+import '../services/revora_api_client.dart';
+
+/// GetX MVC controller managing marketplace conversations and message threads.
+class ChatController extends GetxController {
+  ChatController({
+    required List<Product> seedProducts,
+    this._apiClient,
+  }) {
+    _seedInitialConversations(seedProducts);
+  }
+
+  final RevoraApiClient? _apiClient;
+  final RxList<ChatConversation> _conversations = <ChatConversation>[].obs;
+  final RxString searchQuery = ''.obs;
+
+  int get totalUnreadCount => _conversations.fold<int>(
+        0,
+        (sum, conv) => sum + conv.unreadCount,
+      );
+
+  List<ChatConversation> get conversations {
+    final query = searchQuery.value.trim().toLowerCase();
+    if (query.isEmpty) {
+      return _conversations.toList();
+    }
+    return _conversations
+        .where(
+          (conv) =>
+              conv.peerName.toLowerCase().contains(query) ||
+              conv.productTitle.toLowerCase().contains(query) ||
+              conv.lastMessage.toLowerCase().contains(query),
+        )
+        .toList();
+  }
+
+  Future<void> syncFromApi({int? currentUserId}) async {
+    final client = _apiClient;
+    if (client == null || (client.authToken?.isEmpty ?? true)) {
+      return;
+    }
+
+    try {
+      final response = await client.get('/conversations');
+      final raw = response['data'];
+      if (raw is! List) {
+        return;
+      }
+
+      final synced = <ChatConversation>[];
+      for (final row in raw.whereType<Map<String, dynamic>>()) {
+        final convId = (row['id'] ?? '').toString();
+        final buyerId = (row['buyer_id'] as num?)?.toInt();
+        final isBuyer = currentUserId == null || buyerId == currentUserId;
+        final peerName = (isBuyer ? row['seller_name'] : row['buyer_name'])
+                ?.toString() ??
+            'Pengguna Revora';
+
+        final messages = <ChatMessage>[];
+        try {
+          final msgRes = await client.get('/conversations/$convId/messages');
+          final rawMsgs = msgRes['data'];
+          if (rawMsgs is List) {
+            for (final msg in rawMsgs.whereType<Map<String, dynamic>>()) {
+              final senderId = (msg['sender_id'] as num?)?.toInt();
+              messages.add(
+                ChatMessage(
+                  id: (msg['id'] ?? '').toString(),
+                  text: (msg['content'] ?? '').toString(),
+                  isMine: currentUserId != null && senderId == currentUserId,
+                  timeLabel: _formatTimestamp(msg['created_at']?.toString()),
+                ),
+              );
+            }
+          }
+        } catch (_) {
+          // Leave messages empty on failure.
+        }
+
+        synced.add(
+          ChatConversation(
+            id: convId,
+            productId: (row['product_id'] ?? '').toString(),
+            productTitle: (row['product_title'] ?? '').toString(),
+            productPrice: (row['product_price'] as num?)?.toInt() ?? 0,
+            productImageAsset:
+                (row['product_image_url'] ?? 'assets/images/headphones.jpg')
+                    .toString(),
+            peerName: peerName,
+            peerLocation: (row['seller_city'] ?? 'Banjarmasin').toString(),
+            messages: messages,
+          ),
+        );
+      }
+
+      if (synced.isNotEmpty) {
+        _conversations.assignAll(synced);
+      }
+    } catch (_) {
+      // Keep local seed conversations when offline.
+    }
+  }
+
+  String _formatTimestamp(String? raw) {
+    if (raw == null || raw.length < 16) {
+      return _currentTimeLabel();
+    }
+    return raw.substring(11, 16);
+  }
+
+  void _seedInitialConversations(List<Product> products) {
+    if (products.isEmpty) {
+      return;
+    }
+
+    final first = products.first;
+    final initialList = <ChatConversation>[
+      ChatConversation(
+        id: 'conv-${first.id}',
+        productId: first.id,
+        productTitle: first.title,
+        productPrice: first.price,
+        productImageAsset: first.imageAsset,
+        peerName: first.sellerName,
+        peerLocation: first.location,
+        unreadCount: 1,
+        messages: const <ChatMessage>[
+          ChatMessage(
+            id: 'm-1',
+            text: 'Halo kak, headphone Sony WH-1000XM4 nya masih ada?',
+            isMine: true,
+            timeLabel: '10:12',
+          ),
+          ChatMessage(
+            id: 'm-2',
+            text:
+                'Masih ready kak! Kondisi mulus lengkap dengan hard case dan kabel ori.',
+            isMine: false,
+            timeLabel: '10:14',
+          ),
+          ChatMessage(
+            id: 'm-3',
+            text: 'Bisa ketemuan sore ini jam 4 di area Banjarmasin Tengah?',
+            isMine: true,
+            timeLabel: '10:16',
+          ),
+          ChatMessage(
+            id: 'm-4',
+            text:
+                'Bisa kak, nanti kita scan QR serah terima di aplikasi ya biar aman.',
+            isMine: false,
+            timeLabel: '10:18',
+          ),
+        ],
+      ),
+    ];
+
+    if (products.length > 1) {
+      final second = products[1];
+      initialList.add(
+        ChatConversation(
+          id: 'conv-${second.id}',
+          productId: second.id,
+          productTitle: second.title,
+          productPrice: second.price,
+          productImageAsset: second.imageAsset,
+          peerName: second.sellerName,
+          peerLocation: second.location,
+          messages: const <ChatMessage>[
+            ChatMessage(
+              id: 'm-5',
+              text: 'Kak, shutter count kamera mirrorless-nya sekitar berapa ya?',
+              isMine: true,
+              timeLabel: 'Kemarin',
+            ),
+            ChatMessage(
+              id: 'm-6',
+              text: 'Sekitar 4 ribuan kak, jarang dipakai dan lensa aman.',
+              isMine: false,
+              timeLabel: 'Kemarin',
+            ),
+          ],
+        ),
+      );
+    }
+
+    _conversations.assignAll(initialList);
+  }
+
+  void updateSearchQuery(String query) {
+    searchQuery.value = query;
+  }
+
+  ChatConversation? findById(String conversationId) {
+    for (final conv in _conversations) {
+      if (conv.id == conversationId) {
+        return conv;
+      }
+    }
+    return null;
+  }
+
+  ChatConversation openOrCreateConversation(Product product) {
+    for (final conv in _conversations) {
+      if (conv.productId == product.id) {
+        markAsRead(conv.id);
+        return conv;
+      }
+    }
+
+    final localId = 'conv-${product.id}-${DateTime.now().millisecondsSinceEpoch}';
+    final created = ChatConversation(
+      id: localId,
+      productId: product.id,
+      productTitle: product.title,
+      productPrice: product.price,
+      productImageAsset: product.imageAsset,
+      peerName: product.sellerName,
+      peerLocation: product.location,
+      messages: <ChatMessage>[
+        ChatMessage(
+          id: 'm-${DateTime.now().millisecondsSinceEpoch}',
+          text:
+              'Halo ${product.sellerName}, apakah ${product.title} masih tersedia?',
+          isMine: true,
+          timeLabel: _currentTimeLabel(),
+        ),
+      ],
+    );
+
+    _conversations.insert(0, created);
+
+    final numericProductId = int.tryParse(product.id);
+    final client = _apiClient;
+    if (numericProductId != null &&
+        client != null &&
+        (client.authToken?.isNotEmpty ?? false)) {
+      unawaited(_syncCreatedConversation(client, localId, numericProductId));
+    }
+    return created;
+  }
+
+  Future<void> _syncCreatedConversation(
+    RevoraApiClient client,
+    String localId,
+    int productId,
+  ) async {
+    try {
+      final res = await client.post(
+        '/conversations',
+        body: <String, dynamic>{'product_id': productId},
+      );
+      final data = res['data'];
+      if (data is Map<String, dynamic>) {
+        final serverId = (data['id'] ?? '').toString();
+        if (serverId.isNotEmpty) {
+          _conversations.assignAll(
+            _conversations
+                .map((conv) {
+                  if (conv.id != localId) {
+                    return conv;
+                  }
+                  return ChatConversation(
+                    id: serverId,
+                    productId: conv.productId,
+                    productTitle: conv.productTitle,
+                    productPrice: conv.productPrice,
+                    productImageAsset: conv.productImageAsset,
+                    peerName: conv.peerName,
+                    peerLocation: conv.peerLocation,
+                    messages: conv.messages,
+                    unreadCount: conv.unreadCount,
+                  );
+                })
+                .toList(),
+          );
+        }
+      }
+    } catch (_) {
+      // Keep local conversation when offline.
+    }
+  }
+
+  void markAsRead(String conversationId) {
+    var changed = false;
+    final updated = _conversations.map((conv) {
+      if (conv.id == conversationId && conv.unreadCount > 0) {
+        changed = true;
+        return conv.copyWith(unreadCount: 0);
+      }
+      return conv;
+    }).toList();
+    if (changed) {
+      _conversations.assignAll(updated);
+    }
+  }
+
+  void sendMessage(String conversationId, String rawText) {
+    final text = rawText.trim();
+    if (text.isEmpty) {
+      return;
+    }
+
+    final newMessage = ChatMessage(
+      id: 'm-${DateTime.now().microsecondsSinceEpoch}',
+      text: text,
+      isMine: true,
+      timeLabel: _currentTimeLabel(),
+    );
+
+    _conversations.assignAll(
+      _conversations
+          .map((conv) {
+            if (conv.id != conversationId) {
+              return conv;
+            }
+            return conv.copyWith(
+              unreadCount: 0,
+              messages: <ChatMessage>[...conv.messages, newMessage],
+            );
+          })
+          .toList(),
+    );
+
+    final numericConvId = int.tryParse(conversationId);
+    final client = _apiClient;
+    if (numericConvId != null &&
+        client != null &&
+        (client.authToken?.isNotEmpty ?? false)) {
+      unawaited(
+        client
+            .post(
+              '/conversations/$numericConvId/messages',
+              body: <String, dynamic>{'content': text},
+            )
+            .catchError((_) => <String, dynamic>{}),
+      );
+    }
+  }
+
+  String _currentTimeLabel() {
+    final now = DateTime.now();
+    final hour = now.hour.toString().padLeft(2, '0');
+    final minute = now.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}

@@ -1,0 +1,152 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:revora/app/controllers/auth_controller.dart';
+import 'package:revora/app/controllers/home_controller.dart';
+import 'package:revora/app/services/product_repository.dart';
+import 'package:revora/app/services/revora_api_client.dart';
+
+void main() {
+  tearDown(() {
+    Get.reset();
+  });
+
+  test('AuthController.loginRemote stores token and parses CI4 user', () async {
+    final mockHttp = MockClient((http.Request request) async {
+      expect(request.url.path, endsWith('/auth/login'));
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <String, dynamic>{
+            'access_token': 'tok-123',
+            'token_type': 'Bearer',
+            'user': <String, dynamic>{
+              'id': 1,
+              'name': 'Feryanto Pratama',
+              'username': 'feryanto',
+              'email': 'feryanto@revora.id',
+              'city': 'Banjarmasin',
+              'rating': 4.9,
+              'review_count': 12,
+            },
+          },
+        }),
+        200,
+      );
+    });
+
+    final client = RevoraApiClient(
+      httpClient: mockHttp,
+      baseUrl: 'http://localhost:8080/api',
+    );
+    final authController = AuthController(apiClient: client);
+
+    final user = await authController.loginRemote(
+      email: 'feryanto@revora.id',
+      password: 'password123',
+    );
+
+    expect(user.id, 1);
+    expect(user.name, 'Feryanto Pratama');
+    expect(user.accessToken, 'tok-123');
+    expect(client.authToken, 'tok-123');
+  });
+
+  test('AuthController.loginRemote throws ApiServerException on 401', () async {
+    final mockHttp = MockClient((http.Request request) async {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': false,
+          'error': <String, dynamic>{
+            'code': 'INVALID_CREDENTIALS',
+            'message': 'Email atau kata sandi salah.',
+          },
+        }),
+        401,
+      );
+    });
+
+    final client = RevoraApiClient(
+      httpClient: mockHttp,
+      baseUrl: 'http://localhost:8080/api',
+    );
+    final authController = AuthController(apiClient: client);
+
+    expect(
+      () => authController.loginRemote(
+        email: 'feryanto@revora.id',
+        password: 'wrong',
+      ),
+      throwsA(isA<ApiServerException>()),
+    );
+  });
+
+  test('HomeController.syncFromApi loads CI4 categories and products', () async {
+    final mockHttp = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/categories')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 1,
+                'name': 'Elektronik',
+                'slug': 'elektronik',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/products')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 10,
+                'user_id': 1,
+                'category_id': 1,
+                'category_slug': 'elektronik',
+                'title': 'Laptop Bekas Mulus',
+                'price': 5200000,
+                'condition': 'Like New',
+                'location': 'Banjarmasin',
+                'image_url': 'assets/images/keyboard.jpg',
+                'is_recommended': false,
+                'is_latest': true,
+                'status': 'active',
+                'seller_name': 'Feryanto Pratama',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+        200,
+      );
+    });
+
+    final client = RevoraApiClient(
+      httpClient: mockHttp,
+      baseUrl: 'http://localhost:8080/api',
+      authToken: 'tok-123',
+    );
+    final homeController = HomeController(
+      repository: const LocalMockProductRepository(),
+      apiClient: client,
+    )..onInit();
+
+    await homeController.syncFromApi(currentUserId: 1);
+
+    expect(homeController.latestProducts.length, 1);
+    expect(homeController.latestProducts.first.title, 'Laptop Bekas Mulus');
+    expect(homeController.latestProducts.first.isOwnedByCurrentUser, isTrue);
+  });
+}

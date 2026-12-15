@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Libraries\TokenService;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\FeatureTestTrait;
 
@@ -34,5 +35,17 @@ class ApiEndpointsTest extends CIUnitTestCase
 
         $result->assertStatus(204);
         $result->assertHeader('Access-Control-Allow-Origin', '*');
+    }
+
+    public function testTokenServiceSignsAndVerifiesClaims(): void
+    {
+        $service = new TokenService();
+        $token   = $service->generateToken(7, 'user@revora.id');
+        $claims  = $service->verifyToken($token);
+
+        $this->assertNotNull($claims);
+        $this->assertSame(7, $claims['sub']);
+        $this->assertSame('user@revora.id', $claims['email']);
+        $this->assertNull($service->verifyToken($token . 'tampered'));
     }
 }
