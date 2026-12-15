@@ -315,4 +315,104 @@ void main() {
     await tester.pump();
     expect(find.text('Terjual (1)'), findsOneWidget);
   });
+
+  testWidgets('Report listing dialog and post-COD seller review work cleanly', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
+
+    // Open Product Detail and submit a moderation report.
+    await tester.tap(find.text('Sony WH-1000XM4 Wireless'));
+    await tester.pumpAndSettle();
+
+    final reportButton =
+        find.byKey(const ValueKey<String>('report-listing-button'));
+    await tester.ensureVisible(reportButton);
+    await tester.tap(reportButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Laporkan Barang'), findsWidgets);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('report-description-field')),
+      'Ada nomor telepon di foto.',
+    );
+    await tester.tap(find.text('Kirim Laporan'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Laporan berhasil dikirim untuk ditinjau moderator.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Checkout order, complete COD handover, and submit 5-star review.
+    final cartIcon = find.byIcon(Icons.shopping_cart_outlined);
+    await tester.ensureVisible(cartIcon);
+    await tester.tap(cartIcon);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Buat Pesanan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Scan QR Pembeli'));
+    await tester.pump();
+    await tester.tap(find.text('Simulasi Scan QR Berhasil'));
+    await tester.pump();
+    ScaffoldMessenger.of(
+      tester.element(find.byKey(const ValueKey<String>('submit-review-button'))),
+    ).clearSnackBars();
+    await tester.pumpAndSettle();
+
+    final reviewButton =
+        find.byKey(const ValueKey<String>('submit-review-button'));
+    await tester.ensureVisible(reviewButton);
+    await tester.tap(find.byKey(const ValueKey<String>('review-star-5')));
+    await tester.pump();
+    await tester.tap(reviewButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ulasan Penjual Terkirim'), findsOneWidget);
+  });
+
+  testWidgets('Unknown barcode opens contribute-to-catalog flow in SellPage', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const RevoraApp(initialUser: _testUser));
+
+    await tester.tap(find.text('Jual'));
+    await tester.pump();
+
+    await tester.tap(find.text('Scan Barcode'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('barcode-input-field')),
+      '8990001112223',
+    );
+    await tester.tap(find.text('Cari Katalog'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tambah ke Katalog'), findsOneWidget);
+    await tester.tap(find.text('Tambah ke Katalog'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('catalog-brand-field')),
+      'Logitech',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('catalog-name-field')),
+      'Logitech MX Master 3S',
+    );
+    await tester.tap(find.text('Simpan Katalog'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Logitech MX Master 3S'), findsWidgets);
+  });
 }

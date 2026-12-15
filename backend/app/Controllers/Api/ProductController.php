@@ -148,6 +148,11 @@ class ProductController extends ApiController
             $tagsJson = (string) json_encode([(string) $tags]);
         }
 
+        $flags     = $body['flags'] ?? [];
+        $flagsJson = is_array($flags)
+            ? (string) json_encode(array_values($flags))
+            : '[]';
+
         $productModel = new ProductModel();
         $productId    = (int) $productModel->insert([
             'user_id'        => (int) $auth['id'],
@@ -162,6 +167,7 @@ class ProductController extends ApiController
             'barcode'        => trim((string) ($body['barcode'] ?? '')) ?: null,
             'image_url'      => trim((string) ($body['image_url'] ?? 'assets/images/headphones.jpg')),
             'tags'           => $tagsJson,
+            'flags'          => $flagsJson,
             'is_recommended' => 0,
             'is_latest'      => 1,
             'status'         => 'active',
@@ -202,6 +208,9 @@ class ProductController extends ApiController
         }
         if (isset($body['price']) && (int) $body['price'] > 0) {
             $update['price'] = (int) $body['price'];
+        }
+        if (array_key_exists('flags', $body) && is_array($body['flags'])) {
+            $update['flags'] = (string) json_encode(array_values($body['flags']));
         }
         if ($update !== []) {
             $productModel->update($id, $update);
@@ -262,6 +271,63 @@ class ProductController extends ApiController
         return $this->respondSuccess(['id' => $id, 'status' => 'deleted']);
     }
 
+    public function uploadImage(int $id): ResponseInterface
+    {
+        $auth = $this->requireAuth();
+        if ($auth instanceof ResponseInterface) {
+            return $auth;
+        }
+
+        $productModel = new ProductModel();
+        $existing     = $productModel->find($id);
+        if ($existing === null) {
+            return $this->respondError('NOT_FOUND', 'Produk tidak ditemukan.', ResponseInterface::HTTP_NOT_FOUND);
+        }
+        if ((int) $existing['user_id'] !== (int) $auth['id']) {
+            return $this->respondError('FORBIDDEN', 'Anda bukan pemilik barang ini.', ResponseInterface::HTTP_FORBIDDEN);
+        }
+
+        $file = $this->request->getFile('image');
+        if ($file === null || ! $file->isValid() || $file->hasMoved()) {
+            return $this->respondError(
+                'VALIDATION_ERROR',
+                'File foto tidak valid atau gagal diunggah.',
+                ResponseInterface::HTTP_UNPROCESSABLE_ENTITY
+            );
+        }
+
+        $ext = strtolower($file->guessExtension() ?: $file->getClientExtension());
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            return $this->respondError(
+                'UNSUPPORTED_MEDIA_TYPE',
+                'Format foto harus jpg, jpeg, png, atau webp.',
+                ResponseInterface::HTTP_UNSUPPORTED_MEDIA_TYPE
+            );
+        }
+
+        if ($file->getSizeByUnit('kb') > 5120) {
+            return $this->respondError(
+                'PAYLOAD_TOO_LARGE',
+                'Ukuran foto maksimal 5 MB.',
+                ResponseInterface::HTTP_CONTENT_TOO_LARGE
+            );
+        }
+
+        $targetDir = rtrim(FCPATH, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'products';
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0775, true);
+        }
+
+        $newName = $file->getRandomName();
+        $file->move($targetDir, $newName);
+
+        $relativePath = 'uploads/products/' . $newName;
+        $productModel->update($id, ['image_url' => $relativePath]);
+        $row = $this->baseProductQuery()->where('products.id', $id)->first();
+
+        return $this->respondSuccess($this->formatProduct($row));
+    }
+
     private function baseProductQuery(): ProductModel
     {
         return (new ProductModel())
@@ -279,7 +345,8 @@ class ProductController extends ApiController
      */
     private function formatProduct(array $row): array
     {
-        $decodedTags = json_decode((string) ($row['tags'] ?? '[]'), true);
+        $decodedTags  = json_decode((string) ($row['tags'] ?? '[]'), true);
+        $decodedFlags = json_decode((string) ($row['flags'] ?? '[]'), true);
         $row['id']                  = (int) $row['id'];
         $row['user_id']             = $row['user_id'] !== null ? (int) $row['user_id'] : null;
         $row['category_id']         = (int) $row['category_id'];
@@ -289,6 +356,7 @@ class ProductController extends ApiController
         $row['seller_rating']       = (float) ($row['seller_rating'] ?? 4.9);
         $row['seller_review_count'] = (int) ($row['seller_review_count'] ?? 0);
         $row['tags']                = is_array($decodedTags) ? $decodedTags : [];
+        $row['flags']               = is_array($decodedFlags) ? $decodedFlags : [];
 
         return $row;
     }

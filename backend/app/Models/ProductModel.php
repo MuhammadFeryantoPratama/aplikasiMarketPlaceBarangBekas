@@ -25,6 +25,7 @@ class ProductModel extends Model
         'barcode',
         'image_url',
         'tags',
+        'flags',
         'is_recommended',
         'is_latest',
         'status',

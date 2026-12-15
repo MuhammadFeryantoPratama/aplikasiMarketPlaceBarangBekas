@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -117,6 +118,49 @@ class RevoraApiClient {
     );
   }
 
+  /// Uploads a multipart file (`bytes` or native `filePath`) to [path].
+  Future<Map<String, dynamic>> uploadMultipart(
+    String path, {
+    required String fieldName,
+    String? filePath,
+    Uint8List? bytes,
+    String filename = 'upload.jpg',
+    Map<String, String>? fields,
+  }) async {
+    final request = http.MultipartRequest('POST', _buildUri(path));
+    request.headers['Accept'] = 'application/json';
+    final token = authToken;
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    if (fields != null) {
+      request.fields.addAll(fields);
+    }
+    if (bytes != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(fieldName, bytes, filename: filename),
+      );
+    } else if (filePath != null && filePath.isNotEmpty) {
+      request.files.add(
+        await http.MultipartFile.fromPath(fieldName, filePath, filename: filename),
+      );
+    } else {
+      throw const ApiConnectionException('Berkas unggahan tidak tersedia.');
+    }
+
+    late final http.StreamedResponse streamed;
+    late final http.Response response;
+    try {
+      streamed = await _httpClient.send(request).timeout(_timeout);
+      response = await http.Response.fromStream(streamed).timeout(_timeout);
+    } on TimeoutException catch (e) {
+      throw ApiConnectionException('Request timeout: ${e.message ?? ''}');
+    } catch (e) {
+      throw ApiConnectionException(e.toString());
+    }
+    return _decodeResponse(response.statusCode, response.body);
+  }
+
   Future<Map<String, dynamic>> _send(
     Future<http.Response> Function() requestFn,
   ) async {
@@ -128,37 +172,40 @@ class RevoraApiClient {
     } catch (e) {
       throw ApiConnectionException(e.toString());
     }
+    return _decodeResponse(response.statusCode, response.body);
+  }
 
+  Map<String, dynamic> _decodeResponse(int statusCode, String body) {
     Map<String, dynamic> decoded;
     try {
-      final raw = jsonDecode(response.body);
+      final raw = jsonDecode(body);
       decoded = raw is Map<String, dynamic>
           ? raw
           : <String, dynamic>{'data': raw};
     } catch (_) {
       throw ApiConnectionException(
-        'Respons non-JSON dari server (HTTP ${response.statusCode})',
+        'Respons non-JSON dari server (HTTP $statusCode)',
       );
     }
 
     final success = decoded['success'] == true;
-    if (response.statusCode >= 200 && response.statusCode < 300 && success) {
+    if (statusCode >= 200 && statusCode < 300 && success) {
       return decoded;
     }
 
     final errorObj = decoded['error'];
     if (errorObj is Map<String, dynamic>) {
       throw ApiServerException(
-        statusCode: response.statusCode,
+        statusCode: statusCode,
         code: (errorObj['code'] ?? 'SERVER_ERROR').toString(),
         message: (errorObj['message'] ?? 'Terjadi kesalahan server.').toString(),
       );
     }
 
     throw ApiServerException(
-      statusCode: response.statusCode,
-      code: 'HTTP_${response.statusCode}',
-      message: 'Permintaan gagal (HTTP ${response.statusCode}).',
+      statusCode: statusCode,
+      code: 'HTTP_$statusCode',
+      message: 'Permintaan gagal (HTTP $statusCode).',
     );
   }
 }

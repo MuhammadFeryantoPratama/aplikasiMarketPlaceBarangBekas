@@ -18,4 +18,7 @@ abstract final class ApiConfig {
     }
     return 'http://localhost:8080/api';
   }
+
+  /// Base origin without the `/api` suffix, used to serve uploaded files.
+  static String get originUrl => baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
 }

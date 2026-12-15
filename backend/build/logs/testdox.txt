@@ -2,4 +2,8 @@ Api Endpoints (Tests\Feature\ApiEndpoints)
  [x] Health endpoint returns success envelope
  [x] Cors preflight returns no content with headers
  [x] Token service signs and verifies claims
+ [x] Ml label mappings and barcode lookup work
+ [x] Price suggestions endpoint returns percentiles
+ [x] Ml scan result lifecycle and feedback
+ [x] Create catalog report and review endpoints
 

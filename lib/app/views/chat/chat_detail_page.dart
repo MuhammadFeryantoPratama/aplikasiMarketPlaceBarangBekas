@@ -6,6 +6,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../controllers/chat_controller.dart';
 import '../../models/chat_models.dart';
 import '../../routes/app_routes.dart';
+import '../../widgets/product_image.dart';
 
 /// Seller/buyer conversation GetX MVC view (`Chat Penjual`).
 class ChatDetailPage extends StatefulWidget {
@@ -135,17 +136,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                 children: <Widget>[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.asset(
-                      conv.productImageAsset,
+                    child: ProductImage(
+                      source: conv.productImageAsset,
                       width: 44,
                       height: 44,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 44,
-                        height: 44,
-                        color: AppColors.subtleSurface,
-                        child: const Icon(Icons.image_outlined, size: 20),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 10),

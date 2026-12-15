@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../models/product.dart';
+import 'product_image.dart';
 
 /// Displays a marketplace product item with thumbnail, favorite action, price, and metadata.
 class ProductCard extends StatelessWidget {
@@ -120,20 +121,10 @@ class _ProductThumbnail extends StatelessWidget {
             child: SizedBox(
               width: double.infinity,
               height: height,
-              child: Image.asset(
-                imageAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: AppColors.subtleSurface,
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.image_outlined,
-                      size: 36,
-                      color: AppColors.textMuted,
-                    ),
-                  );
-                },
+              child: ProductImage(
+                source: imageAsset,
+                width: double.infinity,
+                height: height,
               ),
             ),
           ),

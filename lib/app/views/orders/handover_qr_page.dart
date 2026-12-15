@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../controllers/ml_scan_controller.dart';
 import '../../controllers/orders_controller.dart';
 import '../../models/order_item.dart';
+import '../../widgets/product_image.dart';
 
 /// COD handover GetX MVC view (`Serah Terima COD`) with QR display & verification.
 class HandoverQrPage extends StatefulWidget {
@@ -21,14 +23,45 @@ class HandoverQrPage extends StatefulWidget {
 
 class _HandoverQrPageState extends State<HandoverQrPage> {
   final TextEditingController _tokenController = TextEditingController();
+  final TextEditingController _reviewCommentController =
+      TextEditingController();
   bool _showQrMode = true;
+  int _selectedRating = 5;
 
   OrdersController get _controller => Get.find<OrdersController>();
+  MlScanController? get _mlController =>
+      Get.isRegistered<MlScanController>() ? Get.find<MlScanController>() : null;
 
   @override
   void dispose() {
     _tokenController.dispose();
+    _reviewCommentController.dispose();
     super.dispose();
+  }
+
+  Future<void> _scanQrWithMlKit(CodOrder order) async {
+    final ml = _mlController;
+    if (ml == null) {
+      return;
+    }
+    final scannedToken = await ml.pickAndScanQrToken(fromCamera: true);
+    if (!mounted) {
+      return;
+    }
+    if (scannedToken == null || scannedToken.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'QR tidak terbaca otomatis. Gunakan kamera Android atau input manual.',
+            ),
+          ),
+        );
+      return;
+    }
+    _tokenController.text = scannedToken;
+    _verifyToken(order, scannedToken);
   }
 
   void _verifyToken(CodOrder order, [String? overrideToken]) {
@@ -85,17 +118,10 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                   children: <Widget>[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.asset(
-                        order.product.imageAsset,
+                      child: ProductImage(
+                        source: order.product.imageAsset,
                         width: 60,
                         height: 60,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          width: 60,
-                          height: 60,
-                          color: AppColors.subtleSurface,
-                          child: const Icon(Icons.image_outlined),
-                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -187,9 +213,43 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                   order: order,
                   controller: _tokenController,
                   onVerify: () => _verifyToken(order),
+                  onScanMlKit: () => _scanQrWithMlKit(order),
                   onSimulateScan: () =>
                       _verifyToken(order, order.handoverToken),
                 ),
+              if (order.isCompleted) ...<Widget>[
+                const SizedBox(height: 16),
+                _SellerReviewCard(
+                  order: order,
+                  submittedRating:
+                      _controller.submittedOrderReviews[order.id],
+                  selectedRating: _selectedRating,
+                  commentController: _reviewCommentController,
+                  onSelectRating: (r) => setState(() => _selectedRating = r),
+                  onSubmit: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final ok = await _controller.submitOrderReview(
+                      orderId: order.id,
+                      rating: _selectedRating,
+                      comment: _reviewCommentController.text,
+                    );
+                    if (!mounted) {
+                      return;
+                    }
+                    messenger
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ok
+                                ? 'Terima kasih! Ulasan $_selectedRating bintang tersimpan.'
+                                : 'Gagal mengirim ulasan.',
+                          ),
+                        ),
+                      );
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -344,12 +404,14 @@ class _QrVerifyCard extends StatelessWidget {
     required this.order,
     required this.controller,
     required this.onVerify,
+    required this.onScanMlKit,
     required this.onSimulateScan,
   });
 
   final CodOrder order;
   final TextEditingController controller;
   final VoidCallback onVerify;
+  final VoidCallback onScanMlKit;
   final VoidCallback onSimulateScan;
 
   @override
@@ -409,9 +471,9 @@ class _QrVerifyCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: order.isCompleted ? null : onSimulateScan,
-            icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-            label: const Text('Simulasi Scan QR Berhasil'),
+            onPressed: order.isCompleted ? null : onScanMlKit,
+            icon: const Icon(Icons.camera_alt_outlined, size: 18),
+            label: const Text('Pindai QR Kamera (ML Kit)'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
               side: const BorderSide(color: AppColors.primary),
@@ -419,6 +481,122 @@ class _QrVerifyCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
           ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: order.isCompleted ? null : onSimulateScan,
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+            label: const Text('Simulasi Scan QR Berhasil'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.textPrimary,
+              side: const BorderSide(color: AppColors.border),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SellerReviewCard extends StatelessWidget {
+  const _SellerReviewCard({
+    required this.order,
+    required this.submittedRating,
+    required this.selectedRating,
+    required this.commentController,
+    required this.onSelectRating,
+    required this.onSubmit,
+  });
+
+  final CodOrder order;
+  final int? submittedRating;
+  final int selectedRating;
+  final TextEditingController commentController;
+  final ValueChanged<int> onSelectRating;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final alreadyReviewed = submittedRating != null;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            alreadyReviewed
+                ? 'Ulasan Penjual Terkirim'
+                : 'Beri Ulasan untuk ${order.product.sellerName}',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (alreadyReviewed)
+            Text(
+              'Anda memberikan rating $submittedRating/5 untuk transaksi COD ini.',
+              style: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFF15803D),
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          else ...<Widget>[
+            const Text(
+              'Bantu pembeli lain menilai kejujuran dan kecepatan COD penjual.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List<Widget>.generate(5, (index) {
+                final star = index + 1;
+                final active = star <= selectedRating;
+                return IconButton(
+                  key: ValueKey<String>('review-star-$star'),
+                  onPressed: () => onSelectRating(star),
+                  icon: Icon(
+                    active ? Icons.star_rounded : Icons.star_border_rounded,
+                    color: const Color(0xFFF59E0B),
+                    size: 32,
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey<String>('review-comment-field'),
+              controller: commentController,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Ulasan singkat (opsional)',
+                hintText: 'Contoh: Kondisi barang sesuai foto, COD tepat waktu.',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const ValueKey<String>('submit-review-button'),
+              onPressed: onSubmit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+              ),
+              child: const Text('Kirim Ulasan'),
+            ),
+          ],
         ],
       ),
     );

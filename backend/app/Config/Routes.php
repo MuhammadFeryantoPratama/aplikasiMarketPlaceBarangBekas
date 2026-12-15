@@ -23,7 +23,17 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
     $routes->post('products', 'ProductController::create');
     $routes->patch('products/(:num)', 'ProductController::update/$1');
     $routes->patch('products/(:num)/status', 'ProductController::updateStatus/$1');
+    $routes->post('products/(:num)/images', 'ProductController::uploadImage/$1');
     $routes->delete('products/(:num)', 'ProductController::delete/$1');
+
+    // Price Suggestions
+    $routes->get('price-suggestions', 'PriceSuggestionController::index');
+
+    // Moderation Reports & Seller Reviews
+    $routes->get('reports', 'ReportController::index');
+    $routes->post('reports', 'ReportController::create');
+    $routes->post('orders/(:num)/review', 'ReviewController::create/$1');
+    $routes->get('users/(:num)/reviews', 'ReviewController::forUser/$1');
 
     // Wishlist
     $routes->get('wishlist', 'WishlistController::index');
@@ -47,8 +57,11 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
     $routes->post('orders/(:num)/confirm-handover', 'OrderController::confirmHandover/$1');
 
     // ML Kit Scan History & Barcode Catalog
+    $routes->get('ml/label-mappings', 'MlController::labelMappings');
     $routes->get('ml/scan-results', 'MlController::scanResults');
     $routes->post('ml/scan-results', 'MlController::storeScanResult');
+    $routes->patch('ml/scan-results/(:num)', 'MlController::updateFeedback/$1');
     $routes->delete('ml/scan-results/(:num)', 'MlController::deleteScanResult/$1');
     $routes->get('catalog/barcode/(:segment)', 'MlController::lookupBarcode/$1');
+    $routes->post('catalog', 'MlController::createCatalogItem');
 });

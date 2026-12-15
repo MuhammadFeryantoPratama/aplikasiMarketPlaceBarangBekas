@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/main_shell_controller.dart';
 import '../../models/product.dart';
+import '../../widgets/product_image.dart';
 
 enum _MyListingFilter {
   all('Semua'),
@@ -308,17 +309,10 @@ class _MyListingCard extends StatelessWidget {
             children: <Widget>[
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  product.imageAsset,
+                child: ProductImage(
+                  source: product.imageAsset,
                   width: 68,
                   height: 68,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 68,
-                    height: 68,
-                    color: AppColors.subtleSurface,
-                    child: const Icon(Icons.image_outlined),
-                  ),
                 ),
               ),
               const SizedBox(width: 12),

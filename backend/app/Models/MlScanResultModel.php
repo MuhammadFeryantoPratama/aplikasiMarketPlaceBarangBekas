@@ -14,10 +14,15 @@ class MlScanResultModel extends Model
 
     protected $allowedFields = [
         'user_id',
+        'product_id',
         'feature_type',
         'summary',
         'confidence',
         'tags',
+        'raw_result',
+        'processed_result',
+        'accepted',
+        'corrected_category_id',
         'created_at',
     ];
 }

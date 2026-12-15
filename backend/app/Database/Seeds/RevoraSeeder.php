@@ -295,5 +295,67 @@ class RevoraSeeder extends Seeder
                 ]);
             }
         }
+
+        if ($this->db->table('ml_label_mappings')->countAllResults() === 0) {
+            $mappings = [
+                ['label' => 'headphones', 'category_id' => $categoryMap['elektronik'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'audio equipment', 'category_id' => $categoryMap['elektronik'], 'weight' => 0.90, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'camera', 'category_id' => $categoryMap['elektronik'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'lens', 'category_id' => $categoryMap['elektronik'], 'weight' => 0.85, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'keyboard', 'category_id' => $categoryMap['elektronik'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'laptop', 'category_id' => $categoryMap['elektronik'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'mobile phone', 'category_id' => $categoryMap['elektronik'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'gadget', 'category_id' => $categoryMap['elektronik'], 'weight' => 0.80, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'electronics', 'category_id' => $categoryMap['elektronik'], 'weight' => 0.90, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'bicycle', 'category_id' => $categoryMap['hobi'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'sports equipment', 'category_id' => $categoryMap['hobi'], 'weight' => 0.90, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'musical instrument', 'category_id' => $categoryMap['hobi'], 'weight' => 0.95, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'chair', 'category_id' => $categoryMap['furnitur'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'furniture', 'category_id' => $categoryMap['furnitur'], 'weight' => 0.95, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'table', 'category_id' => $categoryMap['furnitur'], 'weight' => 0.95, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'desk', 'category_id' => $categoryMap['furnitur'], 'weight' => 0.90, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'jacket', 'category_id' => $categoryMap['fashion'], 'weight' => 1.00, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'denim', 'category_id' => $categoryMap['fashion'], 'weight' => 0.95, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'clothing', 'category_id' => $categoryMap['fashion'], 'weight' => 0.90, 'min_confidence' => 0.50, 'created_at' => $now],
+                ['label' => 'shoe', 'category_id' => $categoryMap['fashion'], 'weight' => 0.95, 'min_confidence' => 0.50, 'created_at' => $now],
+            ];
+            $this->db->table('ml_label_mappings')->insertBatch($mappings);
+        }
+
+        if ($this->db->table('product_catalog')->countAllResults() === 0) {
+            $catalogItems = [
+                [
+                    'barcode'     => '4548736112162',
+                    'brand'       => 'Sony',
+                    'name'        => 'Sony WH-1000XM4 Wireless ANC Headphones',
+                    'category_id' => $categoryMap['elektronik'],
+                    'specs'       => 'Active Noise Cancelling, Bluetooth 5.0, baterai hingga 30 jam, USB-C.',
+                    'created_by'  => $userMap['ucup'],
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ],
+                [
+                    'barcode'     => '4549292109123',
+                    'brand'       => 'Fujifilm / Canon',
+                    'name'        => 'Kamera Mirrorless Kit 15-45mm',
+                    'category_id' => $categoryMap['elektronik'],
+                    'specs'       => 'Sensor APS-C 24MP, Lensa Kit 15-45mm IS STM, Full HD / 4K.',
+                    'created_by'  => $userMap['rinasari'],
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ],
+                [
+                    'barcode'     => '6972546100123',
+                    'brand'       => 'Keychron',
+                    'name'        => 'Keychron K2 Mechanical Keyboard Wireless',
+                    'category_id' => $categoryMap['elektronik'],
+                    'specs'       => 'Layout 75%, Bluetooth / USB-C, Gateron Brown Hot-Swappable.',
+                    'created_by'  => $userMap['nadiaputri'],
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ],
+            ];
+            $this->db->table('product_catalog')->insertBatch($catalogItems);
+        }
     }
 }

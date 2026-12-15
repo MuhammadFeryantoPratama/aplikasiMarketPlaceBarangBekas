@@ -7,6 +7,7 @@ import '../../controllers/cart_controller.dart';
 import '../../controllers/orders_controller.dart';
 import '../../models/cart_item.dart';
 import '../../routes/app_routes.dart';
+import '../../widgets/product_image.dart';
 
 /// Shopping cart GetX MVC view (`Keranjang Belanja`) grouped by seller.
 class CartPage extends GetView<CartController> {
@@ -239,20 +240,10 @@ class _SellerCartGroupCard extends StatelessWidget {
                   ),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      product.imageAsset,
+                    child: ProductImage(
+                      source: product.imageAsset,
                       width: 64,
                       height: 64,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 64,
-                        height: 64,
-                        color: AppColors.subtleSurface,
-                        child: const Icon(
-                          Icons.image_outlined,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 12),

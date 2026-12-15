@@ -27,6 +27,7 @@ class ProductDto {
     this.barcode = '',
     this.status = ProductStatus.active,
     this.isFavorite = false,
+    this.flags = const <String>[],
   });
 
   factory ProductDto.fromApiJson(
@@ -35,20 +36,7 @@ class ProductDto {
     Set<String> favoriteProductIds = const <String>{},
   }) {
     final idStr = (json['id'] ?? '').toString();
-    final rawTags = json['tags'];
-    List<String> parsedTags = const <String>[];
-    if (rawTags is List) {
-      parsedTags = rawTags.map((e) => e.toString()).toList();
-    } else if (rawTags is String && rawTags.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawTags);
-        if (decoded is List) {
-          parsedTags = decoded.map((e) => e.toString()).toList();
-        }
-      } catch (_) {
-        parsedTags = const <String>[];
-      }
-    }
+    final parsedTags = _parseStringList(json['tags']);
 
     final statusStr = (json['status'] ?? 'active').toString();
     final status = switch (statusStr) {
@@ -84,7 +72,25 @@ class ProductDto {
       barcode: (json['barcode'] ?? '').toString(),
       status: status,
       isFavorite: favoriteProductIds.contains(idStr),
+      flags: _parseStringList(json['flags']),
     );
+  }
+
+  static List<String> _parseStringList(dynamic raw) {
+    if (raw is List) {
+      return raw.map((e) => e.toString()).toList();
+    }
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          return decoded.map((e) => e.toString()).toList();
+        }
+      } catch (_) {
+        return const <String>[];
+      }
+    }
+    return const <String>[];
   }
 
   static CategoryItem categoryFromApiJson(Map<String, dynamic> json) {
@@ -115,6 +121,7 @@ class ProductDto {
   final String barcode;
   final ProductStatus status;
   final bool isFavorite;
+  final List<String> flags;
 
   Product toModel() {
     return Product(
@@ -139,6 +146,7 @@ class ProductDto {
       status: status,
       isOwnedByCurrentUser: isOwnedByCurrentUser,
       barcode: barcode,
+      flags: flags,
     );
   }
 }

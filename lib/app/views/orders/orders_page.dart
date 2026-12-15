@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../controllers/orders_controller.dart';
 import '../../routes/app_routes.dart';
+import '../../widgets/product_image.dart';
 
 /// Displays active and completed COD orders with QR handover access.
 class OrdersPage extends GetView<OrdersController> {
@@ -63,17 +64,10 @@ class OrdersPage extends GetView<OrdersController> {
                           children: <Widget>[
                             ClipRRect(
                               borderRadius: BorderRadius.circular(12),
-                              child: Image.asset(
-                                order.product.imageAsset,
+                              child: ProductImage(
+                                source: order.product.imageAsset,
                                 width: 62,
                                 height: 62,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  width: 62,
-                                  height: 62,
-                                  color: AppColors.subtleSurface,
-                                  child: const Icon(Icons.image_outlined),
-                                ),
                               ),
                             ),
                             const SizedBox(width: 12),

@@ -1,0 +1,218 @@
+{
+  "info": {
+    "_postman_id": "9f8c32a1-7a52-4c9a-901a-revora2026api",
+    "name": "Revora Marketplace REST API (CI4)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Koleksi lengkap endpoint REST API Revora berbasis CodeIgniter 4 & MySQL."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Auth - Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.token) {",
+              "  pm.collectionVariables.set('token', json.data.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"feryanto@revora.id\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Auth - Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Budi Santoso\",\n  \"email\": \"budi@revora.id\",\n  \"password\": \"password123\",\n  \"city\": \"Banjarmasin\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "Products - List",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/products?category=elektronik&sort=newest"
+      }
+    },
+    {
+      "name": "Products - Create",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Sony WH-1000XM4 Bekas Mulus\",\n  \"price\": 2100000,\n  \"condition\": \"Like New\",\n  \"location\": \"Banjarmasin\",\n  \"category_slug\": \"elektronik\",\n  \"brand\": \"Sony\",\n  \"model\": \"WH-1000XM4\",\n  \"barcode\": \"4548736112162\",\n  \"description\": \"Lengkap dengan hardcase & kabel USB-C\",\n  \"tags\": [\"#elektronik\", \"#sony\", \"#headphone\"]\n}"
+        },
+        "url": "{{baseUrl}}/products"
+      }
+    },
+    {
+      "name": "Products - Upload Image (Multipart)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "image", "type": "file", "src": "" }
+          ]
+        },
+        "url": "{{baseUrl}}/products/1/images"
+      }
+    },
+    {
+      "name": "Price Suggestions",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/price-suggestions?category_slug=elektronik"
+      }
+    },
+    {
+      "name": "ML Kit - Label Mappings",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ml/label-mappings"
+      }
+    },
+    {
+      "name": "ML Kit - Store Scan Result",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"feature_type\": \"IMAGE_LABEL\",\n  \"summary\": \"Sony WH-1000XM4 · Elektronik (93%)\",\n  \"confidence\": 0.93,\n  \"tags\": [\"#elektronik\", \"#headphone\"],\n  \"raw_result\": { \"labels\": [{ \"label\": \"Headphones\", \"confidence\": 0.93 }] },\n  \"processed_result\": { \"category_slug\": \"elektronik\", \"is_primary\": true },\n  \"accepted\": true\n}"
+        },
+        "url": "{{baseUrl}}/ml/scan-results"
+      }
+    },
+    {
+      "name": "ML Kit - Update Scan Feedback",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accepted\": false,\n  \"corrected_category_id\": 2\n}"
+        },
+        "url": "{{baseUrl}}/ml/scan-results/1"
+      }
+    },
+    {
+      "name": "Catalog - Lookup Barcode",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalog/barcode/4548736112162"
+      }
+    },
+    {
+      "name": "Catalog - Create Item",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"barcode\": \"8991234567890\",\n  \"brand\": \"Logitech\",\n  \"name\": \"Logitech MX Master 3S\",\n  \"category_slug\": \"elektronik\",\n  \"specs\": \"Mouse wireless 8000 DPI USB-C\"\n}"
+        },
+        "url": "{{baseUrl}}/catalog"
+      }
+    },
+    {
+      "name": "Orders - Confirm COD Handover QR",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"REV-COD-8492\"\n}"
+        },
+        "url": "{{baseUrl}}/orders/1/confirm-handover"
+      }
+    },
+    {
+      "name": "Reviews - Submit Seller Review",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Barang mulus dan transaksi COD tepat waktu.\"\n}"
+        },
+        "url": "{{baseUrl}}/orders/1/review"
+      }
+    },
+    {
+      "name": "Reports - Submit Product Report",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"product_id\": 1,\n  \"reason\": \"Foto mengandung nomor kontak pribadi\",\n  \"description\": \"Nomor WhatsApp terlihat di sudut foto\"\n}"
+        },
+        "url": "{{baseUrl}}/reports"
+      }
+    }
+  ]
+}

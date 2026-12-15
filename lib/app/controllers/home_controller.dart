@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:get/get.dart';
 
@@ -226,19 +227,35 @@ class HomeController extends GetxController {
     }
   }
 
-  void addProduct(Product product) {
+  void addProduct(
+    Product product, {
+    Uint8List? imageBytes,
+    String? localImagePath,
+    String? scanRecordId,
+  }) {
     _allProducts.insert(0, product);
 
     final client = _apiClient;
     if (client != null && (client.authToken?.isNotEmpty ?? false)) {
-      unawaited(_createProductRemote(client, product));
+      unawaited(
+        _createProductRemote(
+          client,
+          product,
+          imageBytes: imageBytes,
+          localImagePath: localImagePath,
+          scanRecordId: scanRecordId,
+        ),
+      );
     }
   }
 
   Future<void> _createProductRemote(
     RevoraApiClient client,
-    Product localProduct,
-  ) async {
+    Product localProduct, {
+    Uint8List? imageBytes,
+    String? localImagePath,
+    String? scanRecordId,
+  }) async {
     try {
       final response = await client.post(
         '/products',
@@ -254,17 +271,54 @@ class HomeController extends GetxController {
           'image_url': localProduct.imageAsset,
           'description': localProduct.description,
           'tags': localProduct.tags,
+          'flags': localProduct.flags,
         },
       );
       final data = response['data'];
       if (data is Map<String, dynamic>) {
+        var serverImageUrl = (data['image_url'] ?? localProduct.imageAsset).toString();
         final serverId = (data['id'] ?? '').toString();
         if (serverId.isNotEmpty) {
+          if (imageBytes != null ||
+              (localImagePath != null && localImagePath.isNotEmpty)) {
+            try {
+              final uploadRes = await client.uploadMultipart(
+                '/products/$serverId/images',
+                fieldName: 'image',
+                bytes: imageBytes,
+                filePath: localImagePath,
+                filename: 'listing_$serverId.jpg',
+              );
+              final uploadedUrl = uploadRes['data']?['image_url']?.toString();
+              if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
+                serverImageUrl = uploadedUrl;
+              }
+            } catch (_) {
+              // Keep local/default preview path if upload fails.
+            }
+          }
+
+          if (scanRecordId != null) {
+            final numericScanId = int.tryParse(scanRecordId);
+            if (numericScanId != null) {
+              unawaited(
+                client
+                    .patch(
+                      '/ml/scan-results/$numericScanId',
+                      body: <String, dynamic>{
+                        'product_id': int.tryParse(serverId),
+                      },
+                    )
+                    .catchError((_) => <String, dynamic>{}),
+              );
+            }
+          }
+
           _allProducts.assignAll(
             _allProducts
                 .map(
                   (item) => item.id == localProduct.id
-                      ? item.copyWith(id: serverId)
+                      ? item.copyWith(id: serverId, imageAsset: serverImageUrl)
                       : item,
                 )
                 .toList(),
@@ -274,6 +328,33 @@ class HomeController extends GetxController {
     } catch (_) {
       // Keep local listing if offline.
     }
+  }
+
+  Future<bool> submitProductReport({
+    required String productId,
+    required String reason,
+    String description = '',
+  }) async {
+    final numericId = int.tryParse(productId);
+    final client = _apiClient;
+    if (numericId != null &&
+        client != null &&
+        (client.authToken?.isNotEmpty ?? false)) {
+      try {
+        await client.post(
+          '/reports',
+          body: <String, dynamic>{
+            'product_id': numericId,
+            'reason': reason,
+            'description': description,
+          },
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    return reason.trim().isNotEmpty;
   }
 
   void updateProduct(Product updated) {

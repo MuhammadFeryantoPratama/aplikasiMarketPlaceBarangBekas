@@ -7,6 +7,7 @@ import '../../controllers/chat_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../models/product.dart';
 import '../../routes/app_routes.dart';
+import '../../widgets/product_image.dart';
 
 /// Product detail GetX MVC view (`Detail Produk`).
 class ProductDetailPage extends StatefulWidget {
@@ -51,6 +52,37 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           action: SnackBarAction(
             label: 'Keranjang',
             onPressed: _openCart,
+          ),
+        ),
+      );
+  }
+
+  Future<void> _showReportDialog(Product product) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final submission = await showDialog<_ReportSubmission>(
+      context: context,
+      builder: (_) => _ReportListingDialog(productTitle: product.title),
+    );
+    if (submission == null) {
+      return;
+    }
+
+    final ok = await _homeController.submitProductReport(
+      productId: product.id,
+      reason: submission.reason,
+      description: submission.description,
+    );
+    if (!mounted) {
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Laporan berhasil dikirim untuk ditinjau moderator.'
+                : 'Gagal mengirim laporan. Coba lagi nanti.',
           ),
         ),
       );
@@ -235,6 +267,60 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             reviewCount: product.sellerReviewCount,
                             onChatTap: () => _openChat(product),
                           ),
+                          const SizedBox(height: 12),
+                          if (product.flags.contains('contact_in_image'))
+                            Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF7ED),
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: const Color(0xFFFED7AA)),
+                              ),
+                              child: const Row(
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 18,
+                                    color: Color(0xFFC2410C),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Peringatan moderasi ML: foto listing terindikasi memuat kontak pribadi.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF9A3412),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              key: const ValueKey<String>(
+                                  'report-listing-button'),
+                              onPressed: () => _showReportDialog(product),
+                              icon: const Icon(
+                                Icons.flag_outlined,
+                                size: 17,
+                                color: AppColors.textSecondary,
+                              ),
+                              label: const Text(
+                                'Laporkan Barang',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -285,20 +371,10 @@ class _DetailImageHeader extends StatelessWidget {
             itemCount: images.length,
             onPageChanged: onPageChanged,
             itemBuilder: (context, index) {
-              return Image.asset(
-                images[index],
+              return ProductImage(
+                source: images[index],
                 width: double.infinity,
                 height: 300,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  color: AppColors.subtleSurface,
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.image_outlined,
-                    size: 56,
-                    color: AppColors.textMuted,
-                  ),
-                ),
               );
             },
           ),
@@ -637,6 +713,114 @@ class _DetailBottomBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ReportSubmission {
+  const _ReportSubmission({
+    required this.reason,
+    required this.description,
+  });
+
+  final String reason;
+  final String description;
+}
+
+class _ReportListingDialog extends StatefulWidget {
+  const _ReportListingDialog({required this.productTitle});
+
+  final String productTitle;
+
+  @override
+  State<_ReportListingDialog> createState() => _ReportListingDialogState();
+}
+
+class _ReportListingDialogState extends State<_ReportListingDialog> {
+  static const List<String> _reasons = <String>[
+    'Foto mengandung nomor kontak pribadi',
+    'Barang tidak sesuai / indikasi penipuan',
+    'Harga tidak wajar atau spam',
+    'Barang terlarang',
+  ];
+
+  final TextEditingController _descController = TextEditingController();
+  String _selectedReason = _reasons.first;
+
+  @override
+  void dispose() {
+    _descController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Laporkan Barang'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Laporkan "${widget.productTitle}" jika melanggar ketentuan Revora.',
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _selectedReason,
+              decoration: const InputDecoration(
+                labelText: 'Alasan laporan',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: _reasons
+                  .map(
+                    (r) => DropdownMenuItem<String>(
+                      value: r,
+                      child: Text(r, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _selectedReason = value);
+                }
+              },
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey<String>('report-description-field'),
+              controller: _descController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Detail tambahan (opsional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          onPressed: () => Navigator.of(context).pop(
+            _ReportSubmission(
+              reason: _selectedReason,
+              description: _descController.text.trim(),
+            ),
+          ),
+          child: const Text('Kirim Laporan'),
+        ),
+      ],
     );
   }
 }

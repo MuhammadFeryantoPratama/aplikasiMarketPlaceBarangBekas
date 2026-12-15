@@ -27,6 +27,7 @@ class OrdersController extends GetxController {
 
   final RevoraApiClient? _apiClient;
   final RxList<CodOrder> orders = <CodOrder>[].obs;
+  final RxMap<String, int> submittedOrderReviews = <String, int>{}.obs;
 
   CodOrder? findById(String orderId) {
     for (final order in orders) {
@@ -166,6 +167,37 @@ class OrdersController extends GetxController {
       );
     }
 
+    return true;
+  }
+
+  Future<bool> submitOrderReview({
+    required String orderId,
+    required int rating,
+    String comment = '',
+  }) async {
+    final target = findById(orderId);
+    if (target == null || !target.isCompleted || rating < 1 || rating > 5) {
+      return false;
+    }
+
+    submittedOrderReviews[orderId] = rating;
+    final numericId = int.tryParse(orderId);
+    final client = _apiClient;
+    if (numericId != null &&
+        client != null &&
+        (client.authToken?.isNotEmpty ?? false)) {
+      try {
+        await client.post(
+          '/orders/$numericId/review',
+          body: <String, dynamic>{
+            'rating': rating,
+            'comment': comment.trim(),
+          },
+        );
+      } catch (_) {
+        // Keep submitted state locally if offline or test environment.
+      }
+    }
     return true;
   }
 }

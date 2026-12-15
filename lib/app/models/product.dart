@@ -35,6 +35,7 @@ class Product {
     this.status = ProductStatus.active,
     this.isOwnedByCurrentUser = false,
     this.barcode = '',
+    this.flags = const <String>[],
   });
 
   final String id;
@@ -58,6 +59,7 @@ class Product {
   final ProductStatus status;
   final bool isOwnedByCurrentUser;
   final String barcode;
+  final List<String> flags;
 
   String get formattedPrice => formatRupiah(price);
 
@@ -92,6 +94,7 @@ class Product {
     ProductStatus? status,
     bool? isOwnedByCurrentUser,
     String? barcode,
+    List<String>? flags,
   }) {
     return Product(
       id: id ?? this.id,
@@ -115,6 +118,7 @@ class Product {
       status: status ?? this.status,
       isOwnedByCurrentUser: isOwnedByCurrentUser ?? this.isOwnedByCurrentUser,
       barcode: barcode ?? this.barcode,
+      flags: flags ?? this.flags,
     );
   }
 }
