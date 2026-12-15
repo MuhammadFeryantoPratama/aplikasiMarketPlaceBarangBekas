@@ -25,6 +25,11 @@ class HomeViewModel extends ChangeNotifier {
   String get selectedCategoryId => _selectedCategoryId;
   String get searchQuery => _searchQuery;
 
+  List<Product> get favoriteProducts =>
+      _allProducts.where((product) => product.isFavorite).toList();
+
+  int get wishlistCount => favoriteProducts.length;
+
   List<Product> get recommendedProducts {
     return _allProducts
         .where((product) => product.isRecommended && _matchesQuery(product))

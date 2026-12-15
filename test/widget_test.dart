@@ -165,4 +165,61 @@ void main() {
     await tester.pump();
     expect(find.text('Profil'), findsWidgets);
   });
+
+  testWidgets('Profile tab reflects active user data, wishlist count, and edit', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const customUser = AuthUser(
+      name: 'Feryanto Pratama',
+      email: 'feryanto@revora.id',
+      city: 'Banjarmasin',
+      rating: 4.9,
+      reviewCount: 12,
+      sellingCount: 4,
+    );
+
+    await tester.pumpWidget(const RevoraApp(initialUser: customUser));
+
+    // Favorite one product from Beranda and verify live wishlist sync on Profil.
+    await tester.tap(find.byIcon(Icons.favorite_border).first);
+    await tester.pump();
+
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+
+    expect(find.text('Profil Saya'), findsOneWidget);
+    expect(find.text('Feryanto Pratama'), findsOneWidget);
+    expect(find.text('@feryanto · Banjarmasin'), findsOneWidget);
+    expect(find.text('4.9'), findsOneWidget);
+    expect(find.text('(12 ulasan)'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('Barang dijual'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Wishlist tersimpan'), findsOneWidget);
+    expect(find.text('Barang Saya'), findsOneWidget);
+    expect(find.text('Pesanan & QR Serah Terima'), findsOneWidget);
+    expect(find.text('Wishlist'), findsOneWidget);
+    expect(find.text('Riwayat Scan ML Kit'), findsOneWidget);
+
+    // Edit user profile and verify updated values are reflected.
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile-edit-name-field')),
+      'Feryanto P.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile-edit-username-field')),
+      'feryanto_id',
+    );
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Feryanto P.'), findsOneWidget);
+    expect(find.text('@feryanto_id · Banjarmasin'), findsOneWidget);
+  });
 }
