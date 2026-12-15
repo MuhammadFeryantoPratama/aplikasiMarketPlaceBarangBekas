@@ -29,6 +29,7 @@ class MlRawDeviceOutput {
     this.barcodes = const <String>[],
     this.objectCount = 1,
     this.objectLabels = const <String>[],
+    this.diagnostic = '',
   });
 
   final bool isNativeSupported;
@@ -37,6 +38,7 @@ class MlRawDeviceOutput {
   final List<String> barcodes;
   final int objectCount;
   final List<String> objectLabels;
+  final String diagnostic;
 }
 
 /// Result of scanning a barcode image with ML Kit Barcode + OCR fallback.
@@ -87,11 +89,14 @@ class MlKitProcessorService {
     }
   }
 
-  /// Runs Google ML Kit Image Labeling, OCR Text Recognition, Barcode Scanning,
-  /// and Object Detection on [filePath].
+  /// Runs Google ML Kit Image Labeling, Object Detection, and OCR Text
+  /// Recognition on [filePath] with isolated error handling per detector.
   Future<MlRawDeviceOutput> analyzeImageFile(String filePath) async {
     if (!isNativeAndroidMlSupported || filePath.trim().isEmpty) {
-      return const MlRawDeviceOutput(isNativeSupported: false);
+      return const MlRawDeviceOutput(
+        isNativeSupported: false,
+        diagnostic: 'Mode non-Android (Web/Desktop): memakai analisis fallback.',
+      );
     }
 
     final inputImage = InputImage.fromFilePath(filePath);
@@ -101,9 +106,6 @@ class MlKitProcessorService {
       ),
     );
     final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    final barcodeScanner = BarcodeScanner(
-      formats: const <BarcodeFormat>[BarcodeFormat.all],
-    );
     final objectDetector = ObjectDetector(
       options: ObjectDetectorOptions(
         mode: DetectionMode.single,
@@ -112,50 +114,60 @@ class MlKitProcessorService {
       ),
     );
 
+    final labels = <MlLabelScore>[];
+    final objectLabels = <String>[];
+    final errors = <String>[];
+    String ocrText = '';
+    int objectCount = 0;
+
     try {
-      final rawLabels = await labeler.processImage(inputImage);
-      final recognizedText = await textRecognizer.processImage(inputImage);
-      final detectedBarcodes = await barcodeScanner.processImage(inputImage);
-      final detectedObjects = await objectDetector.processImage(inputImage);
+      try {
+        final rawLabels = await labeler.processImage(inputImage);
+        for (final item in rawLabels) {
+          labels.add(
+            MlLabelScore(label: item.label, confidence: item.confidence),
+          );
+        }
+      } catch (e) {
+        errors.add('ImageLabeler: $e');
+      }
 
-      final labels = rawLabels
-          .map(
-            (item) => MlLabelScore(
-              label: item.label,
-              confidence: item.confidence,
-            ),
-          )
-          .toList();
-
-      final barcodes = detectedBarcodes
-          .map((code) => (code.rawValue ?? code.displayValue ?? '').trim())
-          .where((value) => value.isNotEmpty)
-          .toList();
-
-      final objectLabels = <String>[];
-      for (final obj in detectedObjects) {
-        for (final lbl in obj.labels) {
-          if (lbl.confidence >= MlResultProcessor.labelMinConfidence) {
-            objectLabels.add(lbl.text);
+      try {
+        final detectedObjects = await objectDetector.processImage(inputImage);
+        objectCount = detectedObjects.length;
+        for (final obj in detectedObjects) {
+          for (final lbl in obj.labels) {
+            if (lbl.confidence >= MlResultProcessor.labelMinConfidence) {
+              objectLabels.add(lbl.text);
+              labels.add(
+                MlLabelScore(label: lbl.text, confidence: lbl.confidence),
+              );
+            }
           }
         }
+      } catch (e) {
+        errors.add('ObjectDetector: $e');
+      }
+
+      try {
+        final recognizedText = await textRecognizer.processImage(inputImage);
+        ocrText = recognizedText.text;
+      } catch (e) {
+        errors.add('OCR: $e');
       }
 
       return MlRawDeviceOutput(
         isNativeSupported: true,
         labels: labels,
-        ocrText: recognizedText.text,
-        barcodes: barcodes,
-        objectCount: detectedObjects.length,
+        ocrText: ocrText,
+        objectCount: objectCount,
         objectLabels: objectLabels.toSet().toList(),
+        diagnostic: errors.join('; '),
       );
-    } catch (_) {
-      return const MlRawDeviceOutput(isNativeSupported: false);
     } finally {
       await Future.wait(<Future<void>>[
         labeler.close(),
         textRecognizer.close(),
-        barcodeScanner.close(),
         objectDetector.close(),
       ]);
     }

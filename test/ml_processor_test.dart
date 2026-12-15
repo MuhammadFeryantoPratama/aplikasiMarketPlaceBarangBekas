@@ -16,11 +16,29 @@ void main() {
 
       expect(result.categorySlug, 'elektronik');
       expect(result.categoryName, 'Elektronik');
+      expect(result.detectedObjectName, 'Headphone Wireless');
       expect(result.isPrimaryAccepted, isTrue);
       expect(result.isPossibleMatch, isFalse);
       expect(result.tags.length, lessThanOrEqualTo(5));
       expect(result.tags, contains('#elektronik'));
       expect(result.tags, isNot(contains('#noise')));
+    });
+
+    test('resolves everyday object names and builds clean suggested titles', () {
+      final laptopResult = MlResultProcessor.processLabels(const <MlLabelScore>[
+        MlLabelScore(label: 'Laptop', confidence: 0.91),
+        MlLabelScore(label: 'Electronics', confidence: 0.84),
+      ]);
+      expect(laptopResult.detectedObjectName, 'Laptop');
+      expect(laptopResult.categorySlug, 'elektronik');
+      expect(
+        MlResultProcessor.buildSuggestedTitle(
+          objectName: laptopResult.detectedObjectName,
+          brand: 'Asus',
+          model: 'ROG',
+        ),
+        'Laptop Asus ROG',
+      );
     });
 
     test('marks 0.50-0.70 confidence as possible match needing user confirmation', () {

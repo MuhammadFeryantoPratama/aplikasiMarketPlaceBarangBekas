@@ -82,6 +82,8 @@ class MlScanController extends GetxController {
       objectValidationValid: true,
       objectValidationMessage:
           'Foto valid: terdeteksi 1 objek utama dengan jelas.',
+      detectedObjectName: 'Headphone Wireless',
+      suggestedTitle: 'Sony WH-1000XM4',
     ),
     'assets/images/camera.jpg': MlSuggestion(
       featureLabel: 'Image Labeling + OCR + Object Detection',
@@ -100,6 +102,8 @@ class MlScanController extends GetxController {
       objectValidationValid: true,
       objectValidationMessage:
           'Foto valid: terdeteksi 1 objek utama dengan jelas.',
+      detectedObjectName: 'Kamera Mirrorless',
+      suggestedTitle: 'Canon EOS M50 Kit 15-45mm',
     ),
     'assets/images/folding_bike.jpg': MlSuggestion(
       featureLabel: 'Image Labeling + Object Detection',
@@ -116,6 +120,8 @@ class MlScanController extends GetxController {
       objectValidationValid: true,
       objectValidationMessage:
           'Foto valid: terdeteksi 1 objek utama dengan jelas.',
+      detectedObjectName: 'Sepeda Lipat',
+      suggestedTitle: 'Sepeda Lipat Polygon Urbano 3',
     ),
     'assets/images/office_chair.jpg': MlSuggestion(
       featureLabel: 'Image Labeling + Object Detection',
@@ -132,6 +138,8 @@ class MlScanController extends GetxController {
       objectValidationValid: true,
       objectValidationMessage:
           'Foto valid: terdeteksi 1 objek utama dengan jelas.',
+      detectedObjectName: 'Kursi Kerja',
+      suggestedTitle: 'Kursi Kerja Ergotec Mesh Pro',
     ),
     'assets/images/denim_jacket.jpg': MlSuggestion(
       featureLabel: 'Image Labeling + Object Detection',
@@ -148,6 +156,8 @@ class MlScanController extends GetxController {
       objectValidationValid: true,
       objectValidationMessage:
           'Foto valid: terdeteksi 1 objek utama dengan jelas.',
+      detectedObjectName: 'Jaket Denim',
+      suggestedTitle: 'Jaket Denim Levis Classic Fit L',
     ),
     'assets/images/keyboard.jpg': MlSuggestion(
       featureLabel: 'Image Labeling + OCR + Object Detection',
@@ -166,6 +176,8 @@ class MlScanController extends GetxController {
       objectValidationValid: true,
       objectValidationMessage:
           'Foto valid: terdeteksi 1 objek utama dengan jelas.',
+      detectedObjectName: 'Keyboard Mekanikal',
+      suggestedTitle: 'Keychron K2 Wireless',
     ),
   };
 
@@ -323,15 +335,21 @@ class MlScanController extends GetxController {
         primaryLabels: rawOutput.objectLabels,
       );
 
+      final note = !rawOutput.isNativeSupported
+          ? 'Berjalan di non-Android: deteksi objek ML Kit aktif native di HP/Emulator Android. Anda tetap bisa melengkapi detail barang.'
+          : (rawOutput.diagnostic.isNotEmpty
+              ? rawOutput.diagnostic
+              : 'Objek belum terdeteksi spesifik; gunakan hasil awal atau arahkan kamera lebih dekat ke benda.');
+
       return _finalizeAndPersistAnalysis(
         featureLabel: rawOutput.isNativeSupported
-            ? 'Google ML Kit (Image + OCR + Object)'
+            ? 'Scan Benda ML Kit'
             : 'Smart Listing Analisis',
         categoryRes: categoryRes,
         ocrRes: ocrRes,
         objRes: objRes,
         rawLabels: fallbackLabels,
-        detectedBarcodes: rawOutput.barcodes,
+        diagnosticNote: note,
       );
     }
 
@@ -341,17 +359,17 @@ class MlScanController extends GetxController {
     );
     final ocrRes = MlResultProcessor.processOcrText(rawOutput.ocrText);
     final objRes = MlResultProcessor.evaluateObjectDetection(
-      objectCount: rawOutput.objectCount,
+      objectCount: rawOutput.objectCount > 0 ? rawOutput.objectCount : 1,
       primaryLabels: rawOutput.objectLabels,
     );
 
     return _finalizeAndPersistAnalysis(
-      featureLabel: 'Google ML Kit (Image Labeling + OCR + Object + Barcode)',
+      featureLabel: 'Google ML Kit · Scan Benda + OCR + Object',
       categoryRes: categoryRes,
       ocrRes: ocrRes,
       objRes: objRes,
       rawLabels: rawOutput.labels,
-      detectedBarcodes: rawOutput.barcodes,
+      diagnosticNote: rawOutput.diagnostic,
     );
   }
 
@@ -361,6 +379,21 @@ class MlScanController extends GetxController {
       return const <MlLabelScore>[
         MlLabelScore(label: 'Headphones', confidence: 0.90),
         MlLabelScore(label: 'Audio equipment', confidence: 0.82),
+      ];
+    }
+    if (lower.contains('laptop') || lower.contains('notebook')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Laptop', confidence: 0.89),
+      ];
+    }
+    if (lower.contains('phone') || lower.contains('hp')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Mobile phone', confidence: 0.88),
+      ];
+    }
+    if (lower.contains('keyboard')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Keyboard', confidence: 0.90),
       ];
     }
     if (lower.contains('cam') || lower.contains('canon')) {
@@ -378,9 +411,29 @@ class MlScanController extends GetxController {
         MlLabelScore(label: 'Chair', confidence: 0.86),
       ];
     }
+    if (lower.contains('table') || lower.contains('meja')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Desk', confidence: 0.85),
+      ];
+    }
     if (lower.contains('jacket') || lower.contains('jaket')) {
       return const <MlLabelScore>[
         MlLabelScore(label: 'Jacket', confidence: 0.86),
+      ];
+    }
+    if (lower.contains('shoe') || lower.contains('sepatu')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Sneakers', confidence: 0.87),
+      ];
+    }
+    if (lower.contains('bag') || lower.contains('tas')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Backpack', confidence: 0.86),
+      ];
+    }
+    if (lower.contains('watch') || lower.contains('jam')) {
+      return const <MlLabelScore>[
+        MlLabelScore(label: 'Watch', confidence: 0.87),
       ];
     }
     return const <MlLabelScore>[
@@ -394,7 +447,7 @@ class MlScanController extends GetxController {
     required MlProcessedOcrResult ocrRes,
     required MlObjectValidationResult objRes,
     required List<MlLabelScore> rawLabels,
-    required List<String> detectedBarcodes,
+    String diagnosticNote = '',
   }) async {
     final priceStats = await fetchPriceSuggestion(
       categoryId: categoryRes.categorySlug,
@@ -404,8 +457,13 @@ class MlScanController extends GetxController {
     final minPrice = priceStats?.p25Price ?? 250000;
     final maxPrice = priceStats?.p75Price ?? 650000;
     final confidencePct = (categoryRes.confidence * 100).round();
+    final suggestedTitle = MlResultProcessor.buildSuggestedTitle(
+      objectName: categoryRes.detectedObjectName,
+      brand: ocrRes.extractedBrand,
+      model: ocrRes.extractedModel,
+    );
     final summary =
-        '${ocrRes.extractedBrand.isEmpty ? categoryRes.categoryName : "${ocrRes.extractedBrand} ${ocrRes.extractedModel}".trim()} · ${categoryRes.categoryName} ($confidencePct%)';
+        '$suggestedTitle · ${categoryRes.categoryName} ($confidencePct%)';
 
     final localId = 'scan-${DateTime.now().microsecondsSinceEpoch}';
     history.insert(
@@ -442,9 +500,10 @@ class MlScanController extends GetxController {
                   .toList(),
               'ocr_text': ocrRes.normalizedText,
               'object_count': objRes.objectCount,
-              'barcodes': detectedBarcodes,
             },
             'processed_result': <String, dynamic>{
+              'object_name': categoryRes.detectedObjectName,
+              'suggested_title': suggestedTitle,
               'category_slug': categoryRes.categorySlug,
               'is_primary': categoryRes.isPrimaryAccepted,
               'brand': ocrRes.extractedBrand,
@@ -501,8 +560,10 @@ class MlScanController extends GetxController {
       objectValidationValid: objRes.isValid,
       objectValidationMessage: objRes.validationMessage,
       isPrimaryMatch: categoryRes.isPrimaryAccepted,
-      detectedBarcodes: detectedBarcodes,
       lastScanRecordId: persistedId ?? localId,
+      detectedObjectName: categoryRes.detectedObjectName,
+      suggestedTitle: suggestedTitle,
+      diagnosticNote: diagnosticNote,
     );
   }
 
@@ -580,6 +641,9 @@ class MlScanController extends GetxController {
       objectValidationMessage: suggestion.objectValidationMessage,
       isPrimaryMatch: suggestion.isPrimaryMatch,
       lastScanRecordId: localId,
+      detectedObjectName: suggestion.detectedObjectName,
+      suggestedTitle: suggestion.suggestedTitle,
+      diagnosticNote: suggestion.diagnosticNote,
     );
   }
 

@@ -18,7 +18,7 @@ import '../../routes/app_routes.dart';
 import '../../services/mock_product_service.dart';
 import '../../widgets/product_image.dart';
 
-/// Smart Listing GetX MVC view (`Jual Barang`) with ML Kit suggestions & barcode lookup.
+/// Smart Listing GetX MVC view (`Jual Barang`) with Google ML Kit object scan.
 class SellPage extends StatefulWidget {
   const SellPage({super.key});
 
@@ -48,7 +48,6 @@ class _SellPageState extends State<SellPage> {
   final _priceController = TextEditingController();
   final _brandModelController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _barcodeController = TextEditingController();
 
   HomeController get _homeController => Get.find<HomeController>();
   MlScanController get _mlController => Get.find<MlScanController>();
@@ -96,7 +95,6 @@ class _SellPageState extends State<SellPage> {
     _priceController.dispose();
     _brandModelController.dispose();
     _descriptionController.dispose();
-    _barcodeController.dispose();
     super.dispose();
   }
 
@@ -106,7 +104,6 @@ class _SellPageState extends State<SellPage> {
     _priceController.clear();
     _brandModelController.clear();
     _descriptionController.clear();
-    _barcodeController.clear();
     setState(() {
       _selectedAsset = _sampleAssets.first;
       _pickedImageBytes = null;
@@ -159,14 +156,11 @@ class _SellPageState extends State<SellPage> {
       _isAnalyzing = false;
       _suggestion = suggestion;
       _serverPriceStats = _mlController.latestPriceSuggestion.value;
-      if (suggestion.detectedBarcodes.isNotEmpty &&
-          _barcodeController.text.trim().isEmpty) {
-        _barcodeController.text = suggestion.detectedBarcodes.first;
-      }
     });
+    _applyMlSuggestion(isAutoScan: true);
   }
 
-  void _applyMlSuggestion() {
+  void _applyMlSuggestion({bool isAutoScan = false}) {
     final suggestion = _suggestion;
     if (suggestion == null) {
       return;
@@ -175,19 +169,27 @@ class _SellPageState extends State<SellPage> {
     final minPrice = _serverPriceStats?.p25Price ?? suggestion.suggestedPriceMin;
     final maxPrice = _serverPriceStats?.p75Price ?? suggestion.suggestedPriceMax;
     final midPrice = _serverPriceStats?.medianPrice ?? ((minPrice + maxPrice) ~/ 2);
+    final autoTitle = suggestion.suggestedTitle.trim().isNotEmpty
+        ? suggestion.suggestedTitle.trim()
+        : (suggestion.brand.toLowerCase() != 'generic'
+                ? '${suggestion.brand} ${suggestion.model}'
+                : suggestion.detectedObjectName)
+            .trim();
 
     setState(() {
       _selectedCategoryId = suggestion.categoryId;
-      _brandModelController.text = '${suggestion.brand} ${suggestion.model}'.trim();
+      _brandModelController.text = suggestion.brand.toLowerCase() == 'generic'
+          ? suggestion.model
+          : '${suggestion.brand} ${suggestion.model}'.trim();
       _tags = suggestion.tags;
       _suggestionApplied = true;
-      if (_titleController.text.trim().isEmpty) {
-        _titleController.text = '${suggestion.brand} ${suggestion.model}'.trim();
+      if (isAutoScan || _titleController.text.trim().isEmpty) {
+        _titleController.text = autoTitle;
       }
-      if (_priceController.text.trim().isEmpty) {
+      if (isAutoScan || _priceController.text.trim().isEmpty) {
         _priceController.text = midPrice.toString();
       }
-      if (_descriptionController.text.trim().isEmpty &&
+      if ((isAutoScan || _descriptionController.text.trim().isEmpty) &&
           suggestion.extractedSpecs.isNotEmpty) {
         _descriptionController.text =
             'Spesifikasi terdeteksi: ${suggestion.extractedSpecs}';
@@ -207,277 +209,52 @@ class _SellPageState extends State<SellPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('Saran kategori, merek, tag, & harga diterapkan.'),
+        SnackBar(
+          content: Text(
+            isAutoScan
+                ? 'Benda terdeteksi: "$autoTitle" (${suggestion.categoryName}). Data barang terisi otomatis!'
+                : 'Saran benda, kategori, tag, & harga diterapkan.',
+          ),
         ),
       );
   }
 
-  Future<void> _showBarcodeDialog() async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _showScanObjectDialog() async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        String? inlineStatus;
-        bool isErrorStatus = false;
-        bool isScanning = false;
-
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            Future<void> scanFromSource({required bool fromCamera}) async {
-              setDialogState(() {
-                isScanning = true;
-                inlineStatus = 'Memindai foto barcode...';
-                isErrorStatus = false;
-              });
-
-              final image = await _mlController.pickDeviceImage(
-                fromCamera: fromCamera,
-                fullResolution: true,
-              );
-              if (!dialogContext.mounted) {
-                return;
-              }
-              if (image == null) {
-                setDialogState(() {
-                  isScanning = false;
-                  inlineStatus = 'Pemilihan foto dibatalkan.';
-                  isErrorStatus = false;
-                });
-                return;
-              }
-
-              if (!_mlController.isNativeAndroidMlSupported) {
-                setDialogState(() {
-                  isScanning = false;
-                  inlineStatus =
-                      'Google ML Kit hanya berjalan native di Android. Di browser/desktop, silakan ketik angka barcode (misal 8992775101834) di kolom bawah.';
-                  isErrorStatus = true;
-                });
-                return;
-              }
-
-              final outcome =
-                  await _mlController.scanBarcodeDetailed(image.path);
-              if (!dialogContext.mounted) {
-                return;
-              }
-              final scanned = outcome.code;
-              if (scanned != null && scanned.isNotEmpty) {
-                setDialogState(() {
-                  isScanning = false;
-                  _barcodeController.text = scanned;
-                  inlineStatus =
-                      'Barcode terbaca (${outcome.method}): $scanned';
-                  isErrorStatus = false;
-                });
-              } else {
-                setDialogState(() {
-                  isScanning = false;
-                  inlineStatus = outcome.diagnostic.isNotEmpty
-                      ? 'Belum terbaca (${outcome.diagnostic}). Ketik angka barcode di bawah.'
-                      : 'Barcode belum terbaca jelas. Coba ulangi foto lebih fokus atau ketik angka di bawah.';
-                  isErrorStatus = true;
-                });
-              }
-            }
-
-            return AlertDialog(
-              title: const Text('Scan Barcode Produk (ML-03)'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Text(
-                      'Pindai foto barcode via Google ML Kit (Android) atau masukkan kode kemasan:',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: isScanning
-                                ? null
-                                : () => scanFromSource(fromCamera: true),
-                            icon: const Icon(Icons.camera_alt_outlined, size: 17),
-                            label: const Text('Kamera'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: isScanning
-                                ? null
-                                : () => scanFromSource(fromCamera: false),
-                            icon: const Icon(Icons.photo_library_outlined,
-                                size: 17),
-                            label: const Text('Galeri'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (inlineStatus != null) ...<Widget>[
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isErrorStatus
-                              ? const Color(0xFFFFF7ED)
-                              : const Color(0xFFF0FDF4),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isErrorStatus
-                                ? const Color(0xFFFED7AA)
-                                : const Color(0xFFBBF7D0),
-                          ),
-                        ),
-                        child: Text(
-                          inlineStatus!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isErrorStatus
-                                ? const Color(0xFF9A3412)
-                                : const Color(0xFF166534),
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    TextField(
-                      key: const ValueKey<String>('barcode-input-field'),
-                      controller: _barcodeController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        hintText: 'Contoh: 4548736112162',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: MlScanController.sampleBarcodes
-                          .map(
-                            (entry) => ActionChip(
-                              label: Text(entry.brand),
-                              onPressed: () {
-                                _barcodeController.text = entry.barcode;
-                              },
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Batal'),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  onPressed: () async {
-                    final rawCode = _barcodeController.text.trim();
-                    final entry =
-                        await _mlController.lookupBarcodeAsync(rawCode);
-                    if (!dialogContext.mounted) {
-                      return;
-                    }
-                    if (entry == null) {
-                      setDialogState(() {
-                        isErrorStatus = true;
-                        inlineStatus = rawCode.isEmpty
-                            ? 'Masukkan kode barcode terlebih dahulu.'
-                            : 'Barcode $rawCode belum ada di katalog Revora. Klik "Tambah ke Katalog" untuk mendaftarkannya.';
-                      });
-                      return;
-                    }
-                    Navigator.of(dialogContext).pop();
-                    if (!mounted) {
-                      return;
-                    }
-                    setState(() {
-                      _titleController.text = entry.title;
-                      _selectedCategoryId = entry.categoryId;
-                      _brandModelController.text =
-                          '${entry.brand} ${entry.model}'.trim();
-                      _priceController.text = entry.suggestedPrice.toString();
-                      _descriptionController.text = entry.description;
-                      _tags = entry.tags;
-                    });
-                    final msg = entry.duplicateWarning
-                        ? 'Katalog ditemukan: ${entry.title}. Peringatan: ada ${entry.duplicateActiveCount} listing aktif serupa.'
-                        : 'Katalog ditemukan: ${entry.title}';
-                    messenger
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(SnackBar(content: Text(msg)));
-                  },
-                  child: const Text('Cari Katalog'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    final rawCode = _barcodeController.text.trim();
-                    Navigator.of(dialogContext).pop();
-                    if (rawCode.isNotEmpty) {
-                      _showAddCatalogDialog(rawCode);
-                    }
-                  },
-                  child: const Text('Tambah ke Katalog'),
-                ),
-              ],
-            );
-          },
+        return AlertDialog(
+          title: const Text('Scan Benda Baru (ML Kit)'),
+          content: const Text(
+            'Arahkan kamera atau pilih foto benda dari galeri. Revora akan mendeteksi objek, menentukan kategori, membaca teks spesifikasi, dan mengisi form tambah barang otomatis.',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Tutup'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _pickAndAnalyzePhoto(fromCamera: false);
+              },
+              icon: const Icon(Icons.photo_library_outlined, size: 17),
+              label: const Text('Pilih Galeri'),
+            ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _pickAndAnalyzePhoto(fromCamera: true);
+              },
+              icon: const Icon(Icons.camera_alt_outlined, size: 17),
+              label: const Text('Scan Kamera'),
+            ),
+          ],
         );
       },
     );
-  }
-
-  Future<void> _showAddCatalogDialog(String barcode) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final payload = await showDialog<_CatalogContribution>(
-      context: context,
-      builder: (_) => _AddCatalogDialog(
-        barcode: barcode,
-        initialCategorySlug: _selectedCategoryId,
-      ),
-    );
-    if (payload == null) {
-      return;
-    }
-
-    final created = await _mlController.contributeCatalogEntry(
-      barcode: barcode,
-      brand: payload.brand,
-      name: payload.name,
-      categoryId: payload.categorySlug,
-      specs: payload.specs,
-    );
-    if (created != null && mounted) {
-      setState(() {
-        _titleController.text = created.title;
-        _selectedCategoryId = created.categoryId;
-        _brandModelController.text = created.brand;
-        _descriptionController.text = created.description;
-        _tags = created.tags;
-      });
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Katalog "${created.title}" disimpan & diterapkan.',
-            ),
-          ),
-        );
-    }
   }
 
   void _publishListing() {
@@ -519,7 +296,6 @@ class _SellPageState extends State<SellPage> {
       tags: _tags.isEmpty ? <String>['#revora', '#barangbekas'] : _tags,
       sellerName: sellerName,
       isOwnedByCurrentUser: true,
-      barcode: _barcodeController.text.trim(),
       flags: flags,
     );
 
@@ -590,7 +366,7 @@ class _SellPageState extends State<SellPage> {
                           ),
                         ),
                         Text(
-                          'Smart Listing · ML Kit',
+                          'Scan Benda · Google ML Kit',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -600,14 +376,15 @@ class _SellPageState extends State<SellPage> {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: _showBarcodeDialog,
+                    key: const ValueKey<String>('sell-scan-object-button'),
+                    onPressed: _isAnalyzing ? null : _showScanObjectDialog,
                     icon: const Icon(
-                      Icons.qr_code_scanner_rounded,
+                      Icons.center_focus_strong_rounded,
                       size: 18,
                       color: AppColors.primary,
                     ),
                     label: const Text(
-                      'Scan Barcode',
+                      'Scan Benda',
                       style: TextStyle(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w600,
@@ -618,7 +395,7 @@ class _SellPageState extends State<SellPage> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Foto barang (kamera, galeri, atau sampel Smart Listing)',
+                'Scan benda dengan kamera/galeri atau pilih sampel:',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -635,7 +412,7 @@ class _SellPageState extends State<SellPage> {
                           ? null
                           : () => _pickAndAnalyzePhoto(fromCamera: true),
                       icon: const Icon(Icons.camera_alt_outlined, size: 17),
-                      label: const Text('Kamera'),
+                      label: const Text('Scan Kamera'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: const BorderSide(color: AppColors.primary),
@@ -651,7 +428,7 @@ class _SellPageState extends State<SellPage> {
                           ? null
                           : () => _pickAndAnalyzePhoto(fromCamera: false),
                       icon: const Icon(Icons.photo_library_outlined, size: 17),
-                      label: const Text('Galeri'),
+                      label: const Text('Pilih Galeri'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textPrimary,
                         side: const BorderSide(color: AppColors.border),
@@ -997,15 +774,64 @@ class _MlSuggestionCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Kategori: ${suggestion.categoryName}'
-            '${suggestion.isPrimaryMatch ? '' : ' (Perlu konfirmasi)'}'
-            ' · Merek: ${suggestion.brand} ${suggestion.model}'.trim(),
+            'Benda terdeteksi: ${suggestion.detectedObjectName}',
             style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),
+          const SizedBox(height: 3),
+          Text(
+            'Kategori: ${suggestion.categoryName}'
+            '${suggestion.isPrimaryMatch ? '' : ' (Perlu konfirmasi)'}'
+            '${suggestion.brand.toLowerCase() != 'generic' && suggestion.brand.isNotEmpty ? ' · Merek: ${suggestion.brand} ${suggestion.model}'.trim() : ''}',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (suggestion.detectedLabels.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: suggestion.detectedLabels
+                  .take(4)
+                  .map(
+                    (lbl) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.subtleSurface,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        lbl,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          if (suggestion.diagnosticNote.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              suggestion.diagnosticNote,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFFB45309),
+              ),
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             'Saran harga pasar: ${formatRupiah(minP)} - ${formatRupiah(maxP)}'
@@ -1101,147 +927,6 @@ class _MlSuggestionCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _CatalogContribution {
-  const _CatalogContribution({
-    required this.brand,
-    required this.name,
-    required this.categorySlug,
-    required this.specs,
-  });
-
-  final String brand;
-  final String name;
-  final String categorySlug;
-  final String specs;
-}
-
-class _AddCatalogDialog extends StatefulWidget {
-  const _AddCatalogDialog({
-    required this.barcode,
-    required this.initialCategorySlug,
-  });
-
-  final String barcode;
-  final String initialCategorySlug;
-
-  @override
-  State<_AddCatalogDialog> createState() => _AddCatalogDialogState();
-}
-
-class _AddCatalogDialogState extends State<_AddCatalogDialog> {
-  final TextEditingController _brandCtrl = TextEditingController();
-  final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _specsCtrl = TextEditingController();
-  late String _categorySlug;
-
-  @override
-  void initState() {
-    super.initState();
-    _categorySlug = widget.initialCategorySlug;
-  }
-
-  @override
-  void dispose() {
-    _brandCtrl.dispose();
-    _nameCtrl.dispose();
-    _specsCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Tambah Produk ke Katalog'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              'Barcode: ${widget.barcode}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              key: const ValueKey<String>('catalog-brand-field'),
-              controller: _brandCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Merek (wajib)',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const ValueKey<String>('catalog-name-field'),
-              controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Nama Produk (wajib)',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _categorySlug,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Kategori',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: const <DropdownMenuItem<String>>[
-                DropdownMenuItem(value: 'elektronik', child: Text('Elektronik')),
-                DropdownMenuItem(
-                  value: 'hobi',
-                  child: Text('Hobi & Olahraga'),
-                ),
-                DropdownMenuItem(value: 'furnitur', child: Text('Furnitur')),
-                DropdownMenuItem(value: 'fashion', child: Text('Fashion')),
-              ],
-              onChanged: (v) {
-                if (v != null) {
-                  setState(() => _categorySlug = v);
-                }
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const ValueKey<String>('catalog-specs-field'),
-              controller: _specsCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Spesifikasi singkat',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-          onPressed: () => Navigator.of(context).pop(
-            _CatalogContribution(
-              brand: _brandCtrl.text.trim(),
-              name: _nameCtrl.text.trim(),
-              categorySlug: _categorySlug,
-              specs: _specsCtrl.text.trim(),
-            ),
-          ),
-          child: const Text('Simpan Katalog'),
-        ),
-      ],
     );
   }
 }

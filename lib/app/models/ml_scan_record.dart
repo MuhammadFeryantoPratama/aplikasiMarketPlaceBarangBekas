@@ -21,6 +21,9 @@ class MlSuggestion {
     this.isPrimaryMatch = true,
     this.detectedBarcodes = const <String>[],
     this.lastScanRecordId,
+    this.detectedObjectName = 'Barang Bekas',
+    this.suggestedTitle = '',
+    this.diagnosticNote = '',
   });
 
   final String featureLabel;
@@ -43,6 +46,9 @@ class MlSuggestion {
   final bool isPrimaryMatch;
   final List<String> detectedBarcodes;
   final String? lastScanRecordId;
+  final String detectedObjectName;
+  final String suggestedTitle;
+  final String diagnosticNote;
 }
 
 /// Stored history entry of a Smart Listing or Barcode scan.

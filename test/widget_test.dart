@@ -377,7 +377,7 @@ void main() {
     expect(find.text('Ulasan Penjual Terkirim'), findsOneWidget);
   });
 
-  testWidgets('Unknown barcode opens contribute-to-catalog flow in SellPage', (
+  testWidgets('Scan Benda dialog and ML Kit object detection preview work in SellPage', (
     WidgetTester tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -388,31 +388,15 @@ void main() {
     await tester.tap(find.text('Jual'));
     await tester.pump();
 
-    await tester.tap(find.text('Scan Barcode'));
+    expect(find.text('Scan Barcode'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('sell-scan-object-button')), findsOneWidget);
+    expect(find.textContaining('Benda terdeteksi:'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('sell-scan-object-button')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const ValueKey<String>('barcode-input-field')),
-      '8990001112223',
-    );
-    await tester.tap(find.text('Cari Katalog'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Tambah ke Katalog'), findsOneWidget);
-    await tester.tap(find.text('Tambah ke Katalog'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byKey(const ValueKey<String>('catalog-brand-field')),
-      'Logitech',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey<String>('catalog-name-field')),
-      'Logitech MX Master 3S',
-    );
-    await tester.tap(find.text('Simpan Katalog'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Logitech MX Master 3S'), findsWidgets);
+    expect(find.text('Scan Benda Baru (ML Kit)'), findsOneWidget);
+    expect(find.text('Scan Kamera'), findsWidgets);
+    expect(find.text('Pilih Galeri'), findsWidgets);
   });
 }

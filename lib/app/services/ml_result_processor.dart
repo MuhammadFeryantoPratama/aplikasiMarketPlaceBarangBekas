@@ -26,7 +26,7 @@ class MlLabelMappingRule {
   final double minConfidence;
 }
 
-/// Processed ML-01 category classification output.
+/// Processed ML-01 category classification & object name output.
 class MlProcessedCategoryResult {
   const MlProcessedCategoryResult({
     required this.categorySlug,
@@ -35,6 +35,7 @@ class MlProcessedCategoryResult {
     required this.isPrimaryAccepted,
     required this.isPossibleMatch,
     required this.tags,
+    this.detectedObjectName = 'Barang Bekas',
   });
 
   final String categorySlug;
@@ -43,6 +44,7 @@ class MlProcessedCategoryResult {
   final bool isPrimaryAccepted;
   final bool isPossibleMatch;
   final List<String> tags;
+  final String detectedObjectName;
 }
 
 /// Processed ML-02 OCR attribute extraction + moderation check output.
@@ -91,26 +93,144 @@ class MlResultProcessor {
 
   static const List<MlLabelMappingRule> defaultRules = <MlLabelMappingRule>[
     MlLabelMappingRule(label: 'headphones', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
+    MlLabelMappingRule(label: 'earphones', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
     MlLabelMappingRule(label: 'audio equipment', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.9),
     MlLabelMappingRule(label: 'camera', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
     MlLabelMappingRule(label: 'lens', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.85),
     MlLabelMappingRule(label: 'keyboard', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
+    MlLabelMappingRule(label: 'computer keyboard', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
+    MlLabelMappingRule(label: 'mouse', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.95),
     MlLabelMappingRule(label: 'laptop', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
+    MlLabelMappingRule(label: 'computer', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.9),
     MlLabelMappingRule(label: 'mobile phone', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 1.0),
+    MlLabelMappingRule(label: 'telephone', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.9),
+    MlLabelMappingRule(label: 'monitor', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.95),
+    MlLabelMappingRule(label: 'television', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.95),
+    MlLabelMappingRule(label: 'speaker', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.95),
     MlLabelMappingRule(label: 'gadget', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.8),
     MlLabelMappingRule(label: 'electronics', categorySlug: 'elektronik', categoryName: 'Elektronik', weight: 0.9),
     MlLabelMappingRule(label: 'bicycle', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 1.0),
     MlLabelMappingRule(label: 'sports equipment', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 0.9),
+    MlLabelMappingRule(label: 'ball', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 0.85),
+    MlLabelMappingRule(label: 'guitar', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 1.0),
     MlLabelMappingRule(label: 'musical instrument', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 0.95),
+    MlLabelMappingRule(label: 'book', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 0.95),
+    MlLabelMappingRule(label: 'toy', categorySlug: 'hobi', categoryName: 'Hobi & Olahraga', weight: 0.9),
     MlLabelMappingRule(label: 'chair', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 1.0),
     MlLabelMappingRule(label: 'furniture', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.95),
     MlLabelMappingRule(label: 'table', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.95),
-    MlLabelMappingRule(label: 'desk', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.9),
+    MlLabelMappingRule(label: 'desk', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.95),
+    MlLabelMappingRule(label: 'couch', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 1.0),
+    MlLabelMappingRule(label: 'sofa', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 1.0),
+    MlLabelMappingRule(label: 'cabinet', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.95),
+    MlLabelMappingRule(label: 'lamp', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.85),
+    MlLabelMappingRule(label: 'home good', categorySlug: 'furnitur', categoryName: 'Furnitur', weight: 0.8),
     MlLabelMappingRule(label: 'jacket', categorySlug: 'fashion', categoryName: 'Fashion', weight: 1.0),
     MlLabelMappingRule(label: 'denim', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.95),
+    MlLabelMappingRule(label: 'shirt', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.95),
     MlLabelMappingRule(label: 'clothing', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.9),
     MlLabelMappingRule(label: 'shoe', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.95),
+    MlLabelMappingRule(label: 'sneakers', categorySlug: 'fashion', categoryName: 'Fashion', weight: 1.0),
+    MlLabelMappingRule(label: 'bag', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.95),
+    MlLabelMappingRule(label: 'backpack', categorySlug: 'fashion', categoryName: 'Fashion', weight: 1.0),
+    MlLabelMappingRule(label: 'watch', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.95),
+    MlLabelMappingRule(label: 'eyeglasses', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.95),
+    MlLabelMappingRule(label: 'fashion good', categorySlug: 'fashion', categoryName: 'Fashion', weight: 0.8),
   ];
+
+  static const Map<String, String> _indonesianObjectNames = <String, String>{
+    'headphones': 'Headphone Wireless',
+    'earphones': 'Earphone',
+    'audio equipment': 'Perangkat Audio',
+    'camera': 'Kamera',
+    'lens': 'Lensa Kamera',
+    'keyboard': 'Keyboard',
+    'computer keyboard': 'Keyboard Komputer',
+    'mouse': 'Mouse Komputer',
+    'laptop': 'Laptop',
+    'computer': 'Komputer / PC',
+    'mobile phone': 'Smartphone',
+    'telephone': 'Handphone',
+    'monitor': 'Monitor Komputer',
+    'television': 'Televisi / Monitor',
+    'speaker': 'Speaker Audio',
+    'gadget': 'Gadget Elektronik',
+    'electronics': 'Perangkat Elektronik',
+    'bicycle': 'Sepeda',
+    'sports equipment': 'Perlengkapan Olahraga',
+    'ball': 'Bola Olahraga',
+    'guitar': 'Gitar',
+    'musical instrument': 'Alat Musik',
+    'book': 'Buku',
+    'toy': 'Mainan / Koleksi',
+    'chair': 'Kursi',
+    'table': 'Meja',
+    'desk': 'Meja Kerja',
+    'couch': 'Sofa',
+    'sofa': 'Sofa',
+    'cabinet': 'Lemari / Rak',
+    'lamp': 'Lampu Meja / Ruangan',
+    'furniture': 'Furnitur Rumah',
+    'home good': 'Perlengkapan Rumah',
+    'jacket': 'Jaket',
+    'denim': 'Jaket / Celana Denim',
+    'shirt': 'Kemeja / Kaos',
+    'clothing': 'Pakaian',
+    'shoe': 'Sepatu',
+    'sneakers': 'Sepatu Sneakers',
+    'bag': 'Tas',
+    'backpack': 'Tas Ransel',
+    'watch': 'Jam Tangan',
+    'eyeglasses': 'Kacamata',
+    'fashion good': 'Aksesoris Fashion',
+  };
+
+  /// Picks a human-readable Indonesian object name from detected ML Kit labels.
+  static String resolveObjectDisplayName(List<MlLabelScore> rawLabels) {
+    final sorted = rawLabels
+        .where((item) => item.confidence >= labelMinConfidence)
+        .toList()
+      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+
+    for (final item in sorted) {
+      final lower = item.label.trim().toLowerCase();
+      if (_indonesianObjectNames.containsKey(lower)) {
+        return _indonesianObjectNames[lower]!;
+      }
+      for (final entry in _indonesianObjectNames.entries) {
+        if (lower.contains(entry.key)) {
+          return entry.value;
+        }
+      }
+    }
+
+    if (sorted.isNotEmpty) {
+      return sorted.first.label.trim();
+    }
+    return 'Barang Bekas';
+  }
+
+  /// Combines detected object name and optional OCR brand/model into a clean title.
+  static String buildSuggestedTitle({
+    required String objectName,
+    required String brand,
+    required String model,
+  }) {
+    final parts = <String>[
+      if (brand.trim().isNotEmpty && brand.trim().toLowerCase() != 'generic')
+        brand.trim(),
+      if (model.trim().isNotEmpty) model.trim(),
+    ];
+    if (parts.isNotEmpty) {
+      final brandModel = parts.join(' ');
+      if (objectName.trim().isNotEmpty &&
+          !brandModel.toLowerCase().contains(objectName.toLowerCase())) {
+        return '$objectName $brandModel'.trim();
+      }
+      return brandModel;
+    }
+    return objectName.trim().isEmpty ? 'Barang Bekas' : objectName.trim();
+  }
 
   static const List<String> _knownBrands = <String>[
     'Sony',
@@ -213,6 +333,8 @@ class MlResultProcessor {
       tags.add('#revora');
     }
 
+    final objectName = resolveObjectDisplayName(filtered);
+
     return MlProcessedCategoryResult(
       categorySlug: bestSlug,
       categoryName: bestName,
@@ -222,6 +344,7 @@ class MlResultProcessor {
           bestConfidence >= labelMinConfidence &&
               bestConfidence < categoryAcceptConfidence,
       tags: tags,
+      detectedObjectName: objectName,
     );
   }
 
