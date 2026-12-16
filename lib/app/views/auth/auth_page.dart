@@ -86,21 +86,31 @@ class _AuthPageState extends State<AuthPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _submitAuth(Future<void> Function() action) async {
+    try {
+      await action();
+    } on ApiServerException catch (e) {
+      if (mounted) {
+        _showSnackBar(e.message);
+      }
+    } on ApiConnectionException catch (e) {
+      if (mounted) {
+        _showSnackBar(e.message);
+      }
+    }
+  }
+
   Future<void> _handleLoginSubmit() async {
     if (_controller.isSubmitting.value ||
         !(_loginFormKey.currentState?.validate() ?? false)) {
       return;
     }
-    try {
-      await _controller.loginRemote(
+    await _submitAuth(
+      () => _controller.loginRemote(
         email: _loginEmailController.text,
         password: _loginPasswordController.text,
-      );
-    } on ApiServerException catch (e) {
-      if (mounted) {
-        _showSnackBar(e.message);
-      }
-    }
+      ),
+    );
   }
 
   Future<void> _handleRegisterSubmit() async {
@@ -108,17 +118,13 @@ class _AuthPageState extends State<AuthPage> {
         !(_registerFormKey.currentState?.validate() ?? false)) {
       return;
     }
-    try {
-      await _controller.registerRemote(
+    await _submitAuth(
+      () => _controller.registerRemote(
         name: _registerNameController.text,
         email: _registerEmailController.text,
         password: _registerPasswordController.text,
-      );
-    } on ApiServerException catch (e) {
-      if (mounted) {
-        _showSnackBar(e.message);
-      }
-    }
+      ),
+    );
   }
 
   Future<void> _showForgotPasswordDialog() async {
