@@ -93,8 +93,10 @@ class AuthController extends GetxController {
       );
       currentUser.value = user;
       return user;
-    } on ApiConnectionException {
-      throw const ApiConnectionException('Tidak terhubung ke database.');
+    } on ApiConnectionException catch (e) {
+      throw ApiConnectionException(
+        'Tidak terhubung ke database (${e.message}).',
+      );
     } finally {
       isSubmitting.value = false;
     }

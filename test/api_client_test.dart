@@ -105,7 +105,7 @@ void main() {
         isA<ApiConnectionException>().having(
           (e) => e.message,
           'message',
-          'Tidak terhubung ke database.',
+          startsWith('Tidak terhubung ke database'),
         ),
       ),
     );

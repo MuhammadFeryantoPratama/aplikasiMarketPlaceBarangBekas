@@ -214,7 +214,7 @@ void main() {
     await tester.tap(find.text('Masuk ke Akun'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak terhubung ke database.'), findsOneWidget);
+    expect(find.textContaining('Tidak terhubung ke database'), findsOneWidget);
     expect(find.text('Masuk ke Akun'), findsOneWidget);
     expect(find.text('Rekomendasi untukmu'), findsNothing);
   });
