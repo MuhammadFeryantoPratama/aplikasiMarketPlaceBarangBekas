@@ -40,68 +40,50 @@ class AuthController extends GetxController {
     obscureRegisterPassword.toggle();
   }
 
-  /// Authenticates via CI4 `/api/auth/login`, falling back locally if offline.
+  /// Authenticates via CI4 `/api/auth/login`.
+  /// Throws [ApiConnectionException] if the backend cannot be reached.
   Future<AuthUser> loginRemote({
     required String email,
     required String password,
-  }) async {
-    final client = _apiClient;
-    if (client == null) {
-      final user = login(email: email, password: password);
-      currentUser.value = user;
-      return user;
-    }
-
-    isSubmitting.value = true;
-    try {
-      final response = await client.post(
-        '/auth/login',
-        body: <String, dynamic>{
-          'email': email.trim(),
-          'password': password,
-        },
-      );
-      final data = response['data'] as Map<String, dynamic>;
-      final token = data['access_token']?.toString();
-      client.authToken = token;
-      final user = AuthUser.fromJson(
-        data['user'] as Map<String, dynamic>,
-        accessToken: token,
-      );
-      currentUser.value = user;
-      return user;
-    } on ApiConnectionException {
-      final user = login(email: email, password: password);
-      currentUser.value = user;
-      return user;
-    } finally {
-      isSubmitting.value = false;
-    }
+  }) {
+    return _authenticateRemote(
+      '/auth/login',
+      body: <String, dynamic>{
+        'email': email.trim(),
+        'password': password,
+      },
+    );
   }
 
-  /// Registers via CI4 `/api/auth/register`, falling back locally if offline.
+  /// Registers via CI4 `/api/auth/register`.
+  /// Throws [ApiConnectionException] if the backend cannot be reached.
   Future<AuthUser> registerRemote({
     required String name,
     required String email,
     required String password,
+  }) {
+    return _authenticateRemote(
+      '/auth/register',
+      body: <String, dynamic>{
+        'name': name.trim(),
+        'email': email.trim(),
+        'password': password,
+      },
+    );
+  }
+
+  Future<AuthUser> _authenticateRemote(
+    String path, {
+    required Map<String, dynamic> body,
   }) async {
     final client = _apiClient;
     if (client == null) {
-      final user = register(name: name, email: email, password: password);
-      currentUser.value = user;
-      return user;
+      throw const ApiConnectionException('Tidak terhubung ke database.');
     }
 
     isSubmitting.value = true;
     try {
-      final response = await client.post(
-        '/auth/register',
-        body: <String, dynamic>{
-          'name': name.trim(),
-          'email': email.trim(),
-          'password': password,
-        },
-      );
+      final response = await client.post(path, body: body);
       final data = response['data'] as Map<String, dynamic>;
       final token = data['access_token']?.toString();
       client.authToken = token;
@@ -112,9 +94,7 @@ class AuthController extends GetxController {
       currentUser.value = user;
       return user;
     } on ApiConnectionException {
-      final user = register(name: name, email: email, password: password);
-      currentUser.value = user;
-      return user;
+      throw const ApiConnectionException('Tidak terhubung ke database.');
     } finally {
       isSubmitting.value = false;
     }

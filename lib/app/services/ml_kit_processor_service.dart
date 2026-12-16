@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
-import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -62,6 +62,10 @@ class MlKitProcessorService {
 
   final ImagePicker _picker;
 
+  static const MethodChannel _objectDetectionChannel = MethodChannel(
+    'com.revora.app.revora/ml_object_detection',
+  );
+
   bool get isNativeAndroidMlSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -106,13 +110,6 @@ class MlKitProcessorService {
       ),
     );
     final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    final objectDetector = ObjectDetector(
-      options: ObjectDetectorOptions(
-        mode: DetectionMode.single,
-        classifyObjects: true,
-        multipleObjects: true,
-      ),
-    );
 
     final labels = <MlLabelScore>[];
     final objectLabels = <String>[];
@@ -133,16 +130,24 @@ class MlKitProcessorService {
       }
 
       try {
-        final detectedObjects = await objectDetector.processImage(inputImage);
-        objectCount = detectedObjects.length;
-        for (final obj in detectedObjects) {
-          for (final lbl in obj.labels) {
-            if (lbl.confidence >= MlResultProcessor.labelMinConfidence) {
-              objectLabels.add(lbl.text);
-              labels.add(
-                MlLabelScore(label: lbl.text, confidence: lbl.confidence),
-              );
-            }
+        final rawObjectResult =
+            await _objectDetectionChannel.invokeMapMethod<String, dynamic>(
+          'detectObjects',
+          <String, dynamic>{'filePath': filePath},
+        );
+        objectCount = (rawObjectResult?['objectCount'] as num?)?.toInt() ?? 0;
+        final rawObjectLabels =
+            rawObjectResult?['labels'] as List<dynamic>? ?? const <dynamic>[];
+        for (final entry in rawObjectLabels) {
+          if (entry is! Map) {
+            continue;
+          }
+          final text = entry['text']?.toString().trim() ?? '';
+          final confidence = (entry['confidence'] as num?)?.toDouble() ?? 0.0;
+          if (text.isNotEmpty &&
+              confidence >= MlResultProcessor.labelMinConfidence) {
+            objectLabels.add(text);
+            labels.add(MlLabelScore(label: text, confidence: confidence));
           }
         }
       } catch (e) {
@@ -168,7 +173,6 @@ class MlKitProcessorService {
       await Future.wait(<Future<void>>[
         labeler.close(),
         textRecognizer.close(),
-        objectDetector.close(),
       ]);
     }
   }

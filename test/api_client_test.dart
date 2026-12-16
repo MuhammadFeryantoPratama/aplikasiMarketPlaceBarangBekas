@@ -85,6 +85,33 @@ void main() {
     );
   });
 
+  test('AuthController.loginRemote throws ApiConnectionException when offline', () async {
+    final mockHttp = MockClient((http.Request request) async {
+      throw http.ClientException('Connection refused');
+    });
+
+    final client = RevoraApiClient(
+      httpClient: mockHttp,
+      baseUrl: 'http://localhost:8080/api',
+    );
+    final authController = AuthController(apiClient: client);
+
+    await expectLater(
+      () => authController.loginRemote(
+        email: 'feryanto@revora.id',
+        password: 'password123',
+      ),
+      throwsA(
+        isA<ApiConnectionException>().having(
+          (e) => e.message,
+          'message',
+          'Tidak terhubung ke database.',
+        ),
+      ),
+    );
+    expect(authController.isAuthenticated, isFalse);
+  });
+
   test('HomeController.syncFromApi loads CI4 categories and products', () async {
     final mockHttp = MockClient((http.Request request) async {
       if (request.url.path.endsWith('/categories')) {

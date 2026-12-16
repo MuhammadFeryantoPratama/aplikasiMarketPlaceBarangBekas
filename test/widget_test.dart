@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:revora/app.dart';
 import 'package:revora/app/models/auth_user.dart';
+import 'package:revora/app/services/revora_api_client.dart';
 
 const AuthUser _testUser = AuthUser(
   name: 'Feryanto Pratama',
@@ -16,7 +21,50 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 884));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const RevoraApp());
+    final mockClient = RevoraApiClient(
+      httpClient: MockClient((http.Request request) async {
+        if (request.url.path.endsWith('/auth/register')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <String, dynamic>{
+                'access_token': 'tok-register',
+                'user': <String, dynamic>{
+                  'id': 2,
+                  'name': 'Rahman Pratama',
+                  'username': 'rahman',
+                  'email': 'rahman@email.com',
+                  'city': 'Banjarmasin',
+                },
+              },
+            }),
+            201,
+          );
+        }
+        if (request.url.path.endsWith('/categories')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 1,
+                  'name': 'Elektronik',
+                  'slug': 'elektronik',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+          200,
+        );
+      }),
+      baseUrl: 'http://localhost:8080/api',
+    );
+
+    await tester.pumpWidget(RevoraApp(apiClient: mockClient));
 
     expect(find.text('Revora'), findsOneWidget);
     expect(
@@ -45,7 +93,50 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 884));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const RevoraApp());
+    final mockClient = RevoraApiClient(
+      httpClient: MockClient((http.Request request) async {
+        if (request.url.path.endsWith('/auth/register')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <String, dynamic>{
+                'access_token': 'tok-register',
+                'user': <String, dynamic>{
+                  'id': 2,
+                  'name': 'Rahman Pratama',
+                  'username': 'rahman',
+                  'email': 'rahman@email.com',
+                  'city': 'Banjarmasin',
+                },
+              },
+            }),
+            201,
+          );
+        }
+        if (request.url.path.endsWith('/categories')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 1,
+                  'name': 'Elektronik',
+                  'slug': 'elektronik',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+          200,
+        );
+      }),
+      baseUrl: 'http://localhost:8080/api',
+    );
+
+    await tester.pumpWidget(RevoraApp(apiClient: mockClient));
 
     // Empty login submit shows validation messages.
     await tester.tap(find.text('Masuk ke Akun'));
@@ -95,6 +186,37 @@ void main() {
     await tester.tap(find.text('Keluar Akun'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk ke Akun'), findsOneWidget);
+  });
+
+  testWidgets('Auth screen blocks login and shows database error when CI4 unreachable', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 884));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final offlineClient = RevoraApiClient(
+      httpClient: MockClient((http.Request request) async {
+        throw http.ClientException('Connection refused');
+      }),
+      baseUrl: 'http://localhost:8080/api',
+    );
+
+    await tester.pumpWidget(RevoraApp(apiClient: offlineClient));
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('login-email-field')),
+      'tidakada@email.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('login-password-field')),
+      'password123',
+    );
+    await tester.tap(find.text('Masuk ke Akun'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tidak terhubung ke database.'), findsOneWidget);
+    expect(find.text('Masuk ke Akun'), findsOneWidget);
+    expect(find.text('Rekomendasi untukmu'), findsNothing);
   });
 
   testWidgets('Renders Revora Beranda layout matching reference', (
