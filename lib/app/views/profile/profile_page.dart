@@ -259,8 +259,8 @@ class ProfilePage extends GetView<AuthController> {
             onTap: () => Get.toNamed<void>(AppRoutes.myListings),
           ),
           ProfileMenuItem(
-            title: 'Pesanan & QR Serah Terima',
-            icon: Icons.qr_code_2_rounded,
+            title: 'Pesanan & Kode Serah Terima',
+            icon: Icons.confirmation_number_outlined,
             iconColor: AppColors.primary,
             onTap: () => Get.toNamed<void>(AppRoutes.orders),
           ),

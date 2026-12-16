@@ -311,6 +311,7 @@ class _MyListingCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: ProductImage(
                   source: product.imageAsset,
+                  bytes: product.imageBytes,
                   width: 68,
                   height: 68,
                 ),

@@ -3,12 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../controllers/ml_scan_controller.dart';
 import '../../controllers/orders_controller.dart';
 import '../../models/order_item.dart';
 import '../../widgets/product_image.dart';
 
-/// COD handover GetX MVC view (`Serah Terima COD`) with QR display & verification.
+/// COD handover GetX MVC view (`Serah Terima COD`) using a unique one-time code.
 class HandoverQrPage extends StatefulWidget {
   const HandoverQrPage({
     super.key,
@@ -25,43 +24,16 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
   final TextEditingController _tokenController = TextEditingController();
   final TextEditingController _reviewCommentController =
       TextEditingController();
-  bool _showQrMode = true;
+  bool _showCodeMode = true;
   int _selectedRating = 5;
 
   OrdersController get _controller => Get.find<OrdersController>();
-  MlScanController? get _mlController =>
-      Get.isRegistered<MlScanController>() ? Get.find<MlScanController>() : null;
 
   @override
   void dispose() {
     _tokenController.dispose();
     _reviewCommentController.dispose();
     super.dispose();
-  }
-
-  Future<void> _scanQrWithMlKit(CodOrder order) async {
-    final ml = _mlController;
-    if (ml == null) {
-      return;
-    }
-    final scannedToken = await ml.pickAndScanQrToken(fromCamera: true);
-    if (!mounted) {
-      return;
-    }
-    if (scannedToken == null || scannedToken.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'QR tidak terbaca otomatis. Gunakan kamera Android atau input manual.',
-            ),
-          ),
-        );
-      return;
-    }
-    _tokenController.text = scannedToken;
-    _verifyToken(order, scannedToken);
   }
 
   void _verifyToken(CodOrder order, [String? overrideToken]) {
@@ -75,7 +47,7 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
           content: Text(
             verified
                 ? 'Serah terima COD berhasil dikonfirmasi! Status pesanan Selesai.'
-                : 'Token QR tidak valid atau pesanan sudah selesai.',
+                : 'Kode unik tidak valid atau pesanan sudah selesai.',
           ),
         ),
       );
@@ -120,6 +92,7 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                       borderRadius: BorderRadius.circular(12),
                       child: ProductImage(
                         source: order.product.imageAsset,
+                        bytes: order.product.imageBytes,
                         width: 60,
                         height: 60,
                       ),
@@ -176,24 +149,24 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                   children: <Widget>[
                     Expanded(
                       child: _ModeTabButton(
-                        label: 'Tampilkan QR',
-                        isSelected: _showQrMode,
-                        onTap: () => setState(() => _showQrMode = true),
+                        label: 'Kode Unik',
+                        isSelected: _showCodeMode,
+                        onTap: () => setState(() => _showCodeMode = true),
                       ),
                     ),
                     Expanded(
                       child: _ModeTabButton(
-                        label: 'Scan QR Pembeli',
-                        isSelected: !_showQrMode,
-                        onTap: () => setState(() => _showQrMode = false),
+                        label: 'Konfirmasi Pembeli',
+                        isSelected: !_showCodeMode,
+                        onTap: () => setState(() => _showCodeMode = false),
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              if (_showQrMode)
-                _QrDisplayCard(
+              if (_showCodeMode)
+                _UniqueCodeDisplayCard(
                   order: order,
                   onCopyToken: () {
                     Clipboard.setData(
@@ -203,18 +176,17 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                       ..hideCurrentSnackBar()
                       ..showSnackBar(
                         const SnackBar(
-                          content: Text('Token serah terima disalin.'),
+                          content: Text('Kode unik serah terima disalin.'),
                         ),
                       );
                   },
                 )
               else
-                _QrVerifyCard(
+                _CodeVerifyCard(
                   order: order,
                   controller: _tokenController,
                   onVerify: () => _verifyToken(order),
-                  onScanMlKit: () => _scanQrWithMlKit(order),
-                  onSimulateScan: () =>
+                  onQuickConfirm: () =>
                       _verifyToken(order, order.handoverToken),
                 ),
               if (order.isCompleted) ...<Widget>[
@@ -303,8 +275,8 @@ class _ModeTabButton extends StatelessWidget {
   }
 }
 
-class _QrDisplayCard extends StatelessWidget {
-  const _QrDisplayCard({
+class _UniqueCodeDisplayCard extends StatelessWidget {
+  const _UniqueCodeDisplayCard({
     required this.order,
     required this.onCopyToken,
   });
@@ -323,10 +295,20 @@ class _QrDisplayCard extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
+          Icon(
+            order.isCompleted
+                ? Icons.verified_rounded
+                : Icons.confirmation_number_outlined,
+            size: 42,
+            color: order.isCompleted
+                ? const Color(0xFF15803D)
+                : AppColors.primary,
+          ),
+          const SizedBox(height: 10),
           Text(
             order.isCompleted
                 ? 'Serah Terima Selesai'
-                : 'Tunjukkan QR ke Pembeli',
+                : 'Kode Unik Serah Terima COD',
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -335,7 +317,7 @@ class _QrDisplayCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Pembeli memindai QR ini saat barang sudah dicek dan diserahterimakan.',
+            'Tunjukkan atau sebutkan kode unik ini saat pembayaran dan pengecekan barang COD.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -343,54 +325,52 @@ class _QrDisplayCard extends StatelessWidget {
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: CustomPaint(
-              size: const Size(176, 176),
-              painter: _QrMatrixPainter(seedText: order.handoverToken),
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           InkWell(
             onTap: onCopyToken,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
                 color: AppColors.primaryTint,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.25),
+                ),
               ),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
-                    order.handoverToken,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                      color: AppColors.primary,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SelectableText(
+                        order.handoverToken,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.4,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   const Icon(
                     Icons.copy_rounded,
-                    size: 16,
+                    size: 18,
                     color: AppColors.primary,
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           const Text(
-            'Berlaku 24 jam · Sekali pakai',
+            'Ketuk kode untuk menyalin · Berlaku 24 jam · Sekali pakai',
             style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
           ),
         ],
@@ -399,20 +379,18 @@ class _QrDisplayCard extends StatelessWidget {
   }
 }
 
-class _QrVerifyCard extends StatelessWidget {
-  const _QrVerifyCard({
+class _CodeVerifyCard extends StatelessWidget {
+  const _CodeVerifyCard({
     required this.order,
     required this.controller,
     required this.onVerify,
-    required this.onScanMlKit,
-    required this.onSimulateScan,
+    required this.onQuickConfirm,
   });
 
   final CodOrder order;
   final TextEditingController controller;
   final VoidCallback onVerify;
-  final VoidCallback onScanMlKit;
-  final VoidCallback onSimulateScan;
+  final VoidCallback onQuickConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -438,7 +416,7 @@ class _QrVerifyCard extends StatelessWidget {
           Text(
             order.isCompleted
                 ? 'Transaksi ini sudah dikonfirmasi selesai.'
-                : 'Masukkan kode token serah terima dari penjual (${order.handoverToken}) atau simulasi scan QR.',
+                : 'Masukkan kode unik serah terima dari penjual (${order.handoverToken}) untuk menyelesaikan transaksi.',
             style: const TextStyle(
               fontSize: 12.5,
               color: AppColors.textSecondary,
@@ -452,7 +430,7 @@ class _QrVerifyCard extends StatelessWidget {
             enabled: !order.isCompleted,
             textCapitalization: TextCapitalization.characters,
             decoration: InputDecoration(
-              labelText: 'Token Serah Terima',
+              labelText: 'Kode Unik Serah Terima',
               hintText: order.handoverToken,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -467,28 +445,16 @@ class _QrVerifyCard extends StatelessWidget {
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
-            child: const Text('Verifikasi Token Manual'),
+            child: const Text('Verifikasi Kode Unik'),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: order.isCompleted ? null : onScanMlKit,
-            icon: const Icon(Icons.camera_alt_outlined, size: 18),
-            label: const Text('Pindai QR Kamera (ML Kit)'),
+            onPressed: order.isCompleted ? null : onQuickConfirm,
+            icon: const Icon(Icons.verified_outlined, size: 18),
+            label: const Text('Konfirmasi Cepat Kode Unik'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
               side: const BorderSide(color: AppColors.primary),
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(vertical: 13),
-            ),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: order.isCompleted ? null : onSimulateScan,
-            icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-            label: const Text('Simulasi Scan QR Berhasil'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
@@ -601,58 +567,4 @@ class _SellerReviewCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Deterministic QR-style matrix painter so handover QR renders crisply offline.
-class _QrMatrixPainter extends CustomPainter {
-  const _QrMatrixPainter({required this.seedText});
-
-  final String seedText;
-
-  static const int _gridSize = 21;
-
-  bool _isFinder(int r, int c) {
-    final topLeft = r < 7 && c < 7;
-    final topRight = r < 7 && c >= _gridSize - 7;
-    final bottomLeft = r >= _gridSize - 7 && c < 7;
-    return topLeft || topRight || bottomLeft;
-  }
-
-  bool _finderFilled(int r, int c) {
-    final lr = r >= _gridSize - 7 ? r - (_gridSize - 7) : r;
-    final lc = c >= _gridSize - 7 ? c - (_gridSize - 7) : c;
-    if (lr == 0 || lr == 6 || lc == 0 || lc == 6) {
-      return true;
-    }
-    if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) {
-      return true;
-    }
-    return false;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = AppColors.textPrimary;
-    final cell = size.width / _gridSize;
-    final hashBase = seedText.codeUnits.fold<int>(17, (acc, v) => acc * 31 + v);
-
-    for (var r = 0; r < _gridSize; r++) {
-      for (var c = 0; c < _gridSize; c++) {
-        final filled = _isFinder(r, c)
-            ? _finderFilled(r, c)
-            : ((hashBase + r * 19 + c * 37 + (r ^ c) * 7) % 5) < 2;
-
-        if (filled) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * cell, r * cell, cell, cell),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _QrMatrixPainter oldDelegate) =>
-      oldDelegate.seedText != seedText;
 }

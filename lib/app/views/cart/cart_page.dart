@@ -242,6 +242,7 @@ class _SellerCartGroupCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: ProductImage(
                       source: product.imageAsset,
+                      bytes: product.imageBytes,
                       width: 64,
                       height: 64,
                     ),

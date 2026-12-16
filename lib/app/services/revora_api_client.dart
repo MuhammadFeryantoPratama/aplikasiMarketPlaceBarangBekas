@@ -46,6 +46,7 @@ class RevoraApiClient {
   String? authToken;
 
   static const Duration _timeout = Duration(seconds: 4);
+  static const Duration _uploadTimeout = Duration(seconds: 20);
 
   Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
     final normalizedBase = _baseUrl.endsWith('/')
@@ -151,8 +152,8 @@ class RevoraApiClient {
     late final http.StreamedResponse streamed;
     late final http.Response response;
     try {
-      streamed = await _httpClient.send(request).timeout(_timeout);
-      response = await http.Response.fromStream(streamed).timeout(_timeout);
+      streamed = await _httpClient.send(request).timeout(_uploadTimeout);
+      response = await http.Response.fromStream(streamed).timeout(_uploadTimeout);
     } on TimeoutException catch (e) {
       throw ApiConnectionException('Request timeout: ${e.message ?? ''}');
     } catch (e) {

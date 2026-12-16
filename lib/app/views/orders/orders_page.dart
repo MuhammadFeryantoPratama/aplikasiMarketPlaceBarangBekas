@@ -66,6 +66,7 @@ class OrdersPage extends GetView<OrdersController> {
                               borderRadius: BorderRadius.circular(12),
                               child: ProductImage(
                                 source: order.product.imageAsset,
+                                bytes: order.product.imageBytes,
                                 width: 62,
                                 height: 62,
                               ),

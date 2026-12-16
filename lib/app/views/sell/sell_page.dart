@@ -287,7 +287,10 @@ class _SellPageState extends State<SellPage> {
       condition: _selectedCondition,
       location: _selectedCity,
       categoryId: _selectedCategoryId,
-      imageAsset: _selectedAsset,
+      imageAsset: _pickedImageBytes != null
+          ? (_pickedImagePath ?? 'picked_image')
+          : _selectedAsset,
+      imageBytes: _pickedImageBytes,
       isRecommended: false,
       isLatest: true,
       brand: brand,

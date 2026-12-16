@@ -268,7 +268,9 @@ class HomeController extends GetxController {
           'brand': localProduct.brand,
           'model': localProduct.model,
           'barcode': localProduct.barcode,
-          'image_url': localProduct.imageAsset,
+          'image_url': localProduct.imageAsset.startsWith('assets/')
+              ? localProduct.imageAsset
+              : '',
           'description': localProduct.description,
           'tags': localProduct.tags,
           'flags': localProduct.flags,

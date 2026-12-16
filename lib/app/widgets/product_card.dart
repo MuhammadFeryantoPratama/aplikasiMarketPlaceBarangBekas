@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -45,6 +47,7 @@ class ProductCard extends StatelessWidget {
             children: <Widget>[
               _ProductThumbnail(
                 imageAsset: product.imageAsset,
+                imageBytes: product.imageBytes,
                 isFavorite: product.isFavorite,
                 height: imageHeight,
                 onToggleFavorite: onToggleFavorite,
@@ -100,12 +103,14 @@ class ProductCard extends StatelessWidget {
 class _ProductThumbnail extends StatelessWidget {
   const _ProductThumbnail({
     required this.imageAsset,
+    required this.imageBytes,
     required this.isFavorite,
     required this.height,
     required this.onToggleFavorite,
   });
 
   final String imageAsset;
+  final Uint8List? imageBytes;
   final bool isFavorite;
   final double height;
   final VoidCallback onToggleFavorite;
@@ -123,6 +128,7 @@ class _ProductThumbnail extends StatelessWidget {
               height: height,
               child: ProductImage(
                 source: imageAsset,
+                bytes: imageBytes,
                 width: double.infinity,
                 height: height,
               ),

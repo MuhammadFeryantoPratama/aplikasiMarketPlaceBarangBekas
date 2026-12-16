@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../core/utils/currency_formatter.dart';
 
 /// Lifecycle status of a marketplace listing.
@@ -36,6 +38,7 @@ class Product {
     this.isOwnedByCurrentUser = false,
     this.barcode = '',
     this.flags = const <String>[],
+    this.imageBytes,
   });
 
   final String id;
@@ -60,6 +63,7 @@ class Product {
   final bool isOwnedByCurrentUser;
   final String barcode;
   final List<String> flags;
+  final Uint8List? imageBytes;
 
   String get formattedPrice => formatRupiah(price);
 
@@ -95,6 +99,7 @@ class Product {
     bool? isOwnedByCurrentUser,
     String? barcode,
     List<String>? flags,
+    Uint8List? imageBytes,
   }) {
     return Product(
       id: id ?? this.id,
@@ -119,6 +124,7 @@ class Product {
       isOwnedByCurrentUser: isOwnedByCurrentUser ?? this.isOwnedByCurrentUser,
       barcode: barcode ?? this.barcode,
       flags: flags ?? this.flags,
+      imageBytes: imageBytes ?? this.imageBytes,
     );
   }
 }

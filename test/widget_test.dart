@@ -201,7 +201,7 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('Wishlist tersimpan'), findsOneWidget);
     expect(find.text('Barang Saya'), findsOneWidget);
-    expect(find.text('Pesanan & QR Serah Terima'), findsOneWidget);
+    expect(find.text('Pesanan & Kode Serah Terima'), findsOneWidget);
     expect(find.text('Wishlist'), findsOneWidget);
     expect(find.text('Riwayat Scan ML Kit'), findsOneWidget);
 
@@ -248,11 +248,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Serah Terima COD'), findsOneWidget);
-    expect(find.text('Tunjukkan QR ke Pembeli'), findsOneWidget);
+    expect(find.text('Kode Unik Serah Terima COD'), findsOneWidget);
 
-    await tester.tap(find.text('Scan QR Pembeli'));
+    await tester.tap(find.text('Konfirmasi Pembeli'));
     await tester.pump();
-    await tester.tap(find.text('Simulasi Scan QR Berhasil'));
+    await tester.tap(find.text('Konfirmasi Cepat Kode Unik'));
     await tester.pump();
 
     expect(find.text('Selesai'), findsOneWidget);
@@ -357,9 +357,9 @@ void main() {
     await tester.tap(find.textContaining('Buat Pesanan'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Scan QR Pembeli'));
+    await tester.tap(find.text('Konfirmasi Pembeli'));
     await tester.pump();
-    await tester.tap(find.text('Simulasi Scan QR Berhasil'));
+    await tester.tap(find.text('Konfirmasi Cepat Kode Unik'));
     await tester.pump();
     ScaffoldMessenger.of(
       tester.element(find.byKey(const ValueKey<String>('submit-review-button'))),

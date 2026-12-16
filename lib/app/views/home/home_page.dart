@@ -145,17 +145,17 @@ class _HomePageState extends State<HomePage> {
                   leading: CircleAvatar(
                     backgroundColor: AppColors.primaryTint,
                     child: Icon(
-                      Icons.qr_code_2_rounded,
+                      Icons.confirmation_number_outlined,
                       color: AppColors.primary,
                       size: 18,
                     ),
                   ),
                   title: Text(
-                    'QR Serah Terima COD aktif',
+                    'Kode unik serah terima COD aktif',
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    'Token REV-COD-8492 siap diverifikasi saat pertemuan.',
+                    'Kode REV-COD-8492 siap diverifikasi saat pertemuan.',
                     style: TextStyle(fontSize: 12),
                   ),
                 ),

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -119,6 +121,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   children: <Widget>[
                     _DetailImageHeader(
                       images: gallery,
+                      imageBytes: product.imageBytes,
                       currentIndex: _photoIndex,
                       isFavorite: product.isFavorite,
                       cartCount: _cartController.totalCount,
@@ -343,6 +346,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 class _DetailImageHeader extends StatelessWidget {
   const _DetailImageHeader({
     required this.images,
+    required this.imageBytes,
     required this.currentIndex,
     required this.isFavorite,
     required this.cartCount,
@@ -353,6 +357,7 @@ class _DetailImageHeader extends StatelessWidget {
   });
 
   final List<String> images;
+  final Uint8List? imageBytes;
   final int currentIndex;
   final bool isFavorite;
   final int cartCount;
@@ -373,6 +378,7 @@ class _DetailImageHeader extends StatelessWidget {
             itemBuilder: (context, index) {
               return ProductImage(
                 source: images[index],
+                bytes: imageBytes,
                 width: double.infinity,
                 height: 300,
               );
