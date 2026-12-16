@@ -12,7 +12,6 @@
         "get",
         "google_mlkit_barcode_scanning",
         "google_mlkit_image_labeling",
-        "google_mlkit_object_detection",
         "google_mlkit_text_recognition",
         "http",
         "image_picker"
@@ -45,14 +44,6 @@
         "stream_channel",
         "test_api",
         "vector_math"
-      ]
-    },
-    {
-      "name": "google_mlkit_object_detection",
-      "version": "1.0.3",
-      "dependencies": [
-        "flutter",
-        "google_mlkit_commons"
       ]
     },
     {
@@ -122,6 +113,7 @@
       "dependencies": [
         "characters",
         "collection",
+        "listen",
         "material_color_utilities",
         "meta",
         "sky_engine",
@@ -204,7 +196,7 @@
     },
     {
       "name": "test_api",
-      "version": "0.7.12",
+      "version": "0.7.14",
       "dependencies": [
         "async",
         "boolean_selector",
@@ -327,6 +319,13 @@
       "version": "0.13.0",
       "dependencies": [
         "collection"
+      ]
+    },
+    {
+      "name": "listen",
+      "version": "1.0.1",
+      "dependencies": [
+        "meta"
       ]
     },
     {

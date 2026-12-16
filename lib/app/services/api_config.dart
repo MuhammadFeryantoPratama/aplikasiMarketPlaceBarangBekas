@@ -6,6 +6,10 @@ abstract final class ApiConfig {
     'REVORA_API_BASE_URL',
   );
 
+  static const String androidUsbFallbackBaseUrl = 'http://127.0.0.1:8080/api';
+
+  static bool get hasCustomBaseUrl => _envBaseUrl.isNotEmpty;
+
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) {
       return _envBaseUrl;

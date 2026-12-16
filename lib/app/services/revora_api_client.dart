@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
@@ -39,19 +39,22 @@ class RevoraApiClient {
     String? baseUrl,
     this.authToken,
   })  : _httpClient = httpClient ?? http.Client(),
-        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+        _resolvedBaseUrl = baseUrl ?? ApiConfig.baseUrl,
+        _allowAndroidUsbFallback =
+            baseUrl == null && !ApiConfig.hasCustomBaseUrl;
 
   final http.Client _httpClient;
-  final String _baseUrl;
+  String _resolvedBaseUrl;
+  final bool _allowAndroidUsbFallback;
   String? authToken;
 
-  static const Duration _timeout = Duration(seconds: 4);
+  static const Duration _timeout = Duration(seconds: 8);
   static const Duration _uploadTimeout = Duration(seconds: 20);
 
   Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
-    final normalizedBase = _baseUrl.endsWith('/')
-        ? _baseUrl.substring(0, _baseUrl.length - 1)
-        : _baseUrl;
+    final normalizedBase = _resolvedBaseUrl.endsWith('/')
+        ? _resolvedBaseUrl.substring(0, _resolvedBaseUrl.length - 1)
+        : _resolvedBaseUrl;
     final normalizedPath = path.startsWith('/') ? path : '/$path';
     final uri = Uri.parse('$normalizedBase$normalizedPath');
     if (queryParameters == null || queryParameters.isEmpty) {
@@ -163,6 +166,33 @@ class RevoraApiClient {
   }
 
   Future<Map<String, dynamic>> _send(
+    Future<http.Response> Function() requestFn,
+  ) async {
+    try {
+      return await _executeRequest(requestFn);
+    } on ApiConnectionException {
+      if (_shouldRetryAndroidUsbFallback()) {
+        final previousBaseUrl = _resolvedBaseUrl;
+        _resolvedBaseUrl = ApiConfig.androidUsbFallbackBaseUrl;
+        try {
+          return await _executeRequest(requestFn);
+        } on ApiConnectionException {
+          _resolvedBaseUrl = previousBaseUrl;
+          rethrow;
+        }
+      }
+      rethrow;
+    }
+  }
+
+  bool _shouldRetryAndroidUsbFallback() {
+    return _allowAndroidUsbFallback &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        _resolvedBaseUrl != ApiConfig.androidUsbFallbackBaseUrl;
+  }
+
+  Future<Map<String, dynamic>> _executeRequest(
     Future<http.Response> Function() requestFn,
   ) async {
     late final http.Response response;
