@@ -12,6 +12,7 @@ import 'orders_controller.dart';
 /// GetX MVC controller governing the 5-tab navigation shell and backend sync.
 class MainShellController extends GetxController {
   final RxInt currentIndex = 0.obs;
+  String? _lastSyncedToken;
 
   @override
   void onInit() {
@@ -24,10 +25,13 @@ class MainShellController extends GetxController {
         if (user.city.isNotEmpty) {
           home.selectCity(user.city);
         }
-        if (user.accessToken?.isNotEmpty ?? false) {
+        final token = user.accessToken;
+        if (token != null && token.isNotEmpty && token != _lastSyncedToken) {
+          _lastSyncedToken = token;
           unawaited(syncAllFromBackend());
         }
       } else {
+        _lastSyncedToken = null;
         currentIndex.value = 0;
       }
     });
@@ -37,7 +41,9 @@ class MainShellController extends GetxController {
       if (initialUser.city.isNotEmpty) {
         home.selectCity(initialUser.city);
       }
-      if (initialUser.accessToken?.isNotEmpty ?? false) {
+      final token = initialUser.accessToken;
+      if (token != null && token.isNotEmpty && token != _lastSyncedToken) {
+        _lastSyncedToken = token;
         unawaited(syncAllFromBackend());
       }
     }

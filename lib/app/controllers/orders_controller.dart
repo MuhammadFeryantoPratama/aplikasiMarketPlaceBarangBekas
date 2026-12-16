@@ -38,6 +38,16 @@ class OrdersController extends GetxController {
     return null;
   }
 
+  /// Returns the latest COD order associated with [productId], if any.
+  CodOrder? findLatestOrderForProduct(String productId) {
+    for (final order in orders) {
+      if (order.product.id == productId) {
+        return order;
+      }
+    }
+    return null;
+  }
+
   Future<void> syncFromApi() async {
     final client = _apiClient;
     if (client == null || (client.authToken?.isEmpty ?? true)) {
@@ -71,6 +81,8 @@ class OrdersController extends GetxController {
             product: product,
             handoverToken: (row['handover_token'] ?? '').toString(),
             createdLabel: (row['created_at'] ?? 'Hari ini').toString(),
+            buyerId: (row['buyer_id'] as num?)?.toInt(),
+            sellerId: (row['seller_id'] as num?)?.toInt(),
             status: row['status'] == 'completed'
                 ? OrderStatus.completed
                 : OrderStatus.pendingHandover,
@@ -78,9 +90,7 @@ class OrdersController extends GetxController {
         );
       }
 
-      if (synced.isNotEmpty) {
-        orders.assignAll(synced);
-      }
+      orders.assignAll(synced);
     } catch (_) {
       // Keep local orders if offline.
     }

@@ -18,6 +18,8 @@ class ChatController extends GetxController {
   final RevoraApiClient? _apiClient;
   final RxList<ChatConversation> _conversations = <ChatConversation>[].obs;
   final RxString searchQuery = ''.obs;
+  final Map<String, Future<String?>> _pendingConversationCreations =
+      <String, Future<String?>>{};
 
   int get totalUnreadCount => _conversations.fold<int>(
         0,
@@ -98,9 +100,7 @@ class ChatController extends GetxController {
         );
       }
 
-      if (synced.isNotEmpty) {
-        _conversations.assignAll(synced);
-      }
+      _conversations.assignAll(synced);
     } catch (_) {
       // Keep local seed conversations when offline.
     }
@@ -240,12 +240,16 @@ class ChatController extends GetxController {
     if (numericProductId != null &&
         client != null &&
         (client.authToken?.isNotEmpty ?? false)) {
-      unawaited(_syncCreatedConversation(client, localId, numericProductId));
+      _pendingConversationCreations[localId] = _syncCreatedConversation(
+        client,
+        localId,
+        numericProductId,
+      );
     }
     return created;
   }
 
-  Future<void> _syncCreatedConversation(
+  Future<String?> _syncCreatedConversation(
     RevoraApiClient client,
     String localId,
     int productId,
@@ -279,11 +283,15 @@ class ChatController extends GetxController {
                 })
                 .toList(),
           );
+          return serverId;
         }
       }
     } catch (_) {
       // Keep local conversation when offline.
+    } finally {
+      _pendingConversationCreations.remove(localId);
     }
+    return null;
   }
 
   void markAsRead(String conversationId) {
@@ -327,19 +335,35 @@ class ChatController extends GetxController {
           .toList(),
     );
 
-    final numericConvId = int.tryParse(conversationId);
     final client = _apiClient;
-    if (numericConvId != null &&
-        client != null &&
-        (client.authToken?.isNotEmpty ?? false)) {
-      unawaited(
-        client
-            .post(
-              '/conversations/$numericConvId/messages',
-              body: <String, dynamic>{'content': text},
-            )
-            .catchError((_) => <String, dynamic>{}),
+    if (client != null && (client.authToken?.isNotEmpty ?? false)) {
+      unawaited(_sendMessageRemote(client, conversationId, text));
+    }
+  }
+
+  Future<void> _sendMessageRemote(
+    RevoraApiClient client,
+    String conversationId,
+    String text,
+  ) async {
+    var targetId = int.tryParse(conversationId);
+    if (targetId == null) {
+      final pending = _pendingConversationCreations[conversationId];
+      if (pending != null) {
+        final resolvedId = await pending;
+        targetId = resolvedId != null ? int.tryParse(resolvedId) : null;
+      }
+    }
+    if (targetId == null) {
+      return;
+    }
+    try {
+      await client.post(
+        '/conversations/$targetId/messages',
+        body: <String, dynamic>{'content': text},
       );
+    } catch (_) {
+      // Keep optimistic local message if offline.
     }
   }
 

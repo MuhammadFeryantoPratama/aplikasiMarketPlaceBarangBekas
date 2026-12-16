@@ -44,6 +44,13 @@ class CartController extends ApiController
                 ResponseInterface::HTTP_NOT_FOUND
             );
         }
+        if ((int) $product['user_id'] === (int) $auth['id']) {
+            return $this->respondError(
+                'SELF_PURCHASE_NOT_ALLOWED',
+                'Anda tidak dapat membeli barang yang Anda jual sendiri.',
+                ResponseInterface::HTTP_UNPROCESSABLE_ENTITY
+            );
+        }
 
         $cartModel = new CartItemModel();
         $existing  = $cartModel

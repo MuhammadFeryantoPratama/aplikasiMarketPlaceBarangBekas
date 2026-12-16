@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/orders_controller.dart';
 import '../../models/order_item.dart';
 import '../../widgets/product_image.dart';
@@ -24,10 +25,10 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
   final TextEditingController _tokenController = TextEditingController();
   final TextEditingController _reviewCommentController =
       TextEditingController();
-  bool _showCodeMode = true;
   int _selectedRating = 5;
 
   OrdersController get _controller => Get.find<OrdersController>();
+  AuthController get _authController => Get.find<AuthController>();
 
   @override
   void dispose() {
@@ -65,6 +66,7 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
       }
 
       final isDone = order.isCompleted;
+      final isSeller = order.isSellerFor(_authController.currentUser.value);
 
       return Scaffold(
         backgroundColor: AppColors.background,
@@ -139,33 +141,7 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppColors.subtleSurface,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _ModeTabButton(
-                        label: 'Kode Unik',
-                        isSelected: _showCodeMode,
-                        onTap: () => setState(() => _showCodeMode = true),
-                      ),
-                    ),
-                    Expanded(
-                      child: _ModeTabButton(
-                        label: 'Konfirmasi Pembeli',
-                        isSelected: !_showCodeMode,
-                        onTap: () => setState(() => _showCodeMode = false),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (_showCodeMode)
+              if (isSeller)
                 _UniqueCodeDisplayCard(
                   order: order,
                   onCopyToken: () {
@@ -186,8 +162,6 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
                   order: order,
                   controller: _tokenController,
                   onVerify: () => _verifyToken(order),
-                  onQuickConfirm: () =>
-                      _verifyToken(order, order.handoverToken),
                 ),
               if (order.isCompleted) ...<Widget>[
                 const SizedBox(height: 16),
@@ -227,51 +201,6 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
         ),
       );
     });
-  }
-}
-
-class _ModeTabButton extends StatelessWidget {
-  const _ModeTabButton({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: isSelected
-              ? const <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.shadow,
-                    blurRadius: 6,
-                    offset: Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? AppColors.primary : AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -384,13 +313,11 @@ class _CodeVerifyCard extends StatelessWidget {
     required this.order,
     required this.controller,
     required this.onVerify,
-    required this.onQuickConfirm,
   });
 
   final CodOrder order;
   final TextEditingController controller;
   final VoidCallback onVerify;
-  final VoidCallback onQuickConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +343,7 @@ class _CodeVerifyCard extends StatelessWidget {
           Text(
             order.isCompleted
                 ? 'Transaksi ini sudah dikonfirmasi selesai.'
-                : 'Masukkan kode unik serah terima dari penjual (${order.handoverToken}) untuk menyelesaikan transaksi.',
+                : 'Masukkan kode unik serah terima yang diberikan oleh penjual untuk menyelesaikan transaksi.',
             style: const TextStyle(
               fontSize: 12.5,
               color: AppColors.textSecondary,
@@ -431,7 +358,7 @@ class _CodeVerifyCard extends StatelessWidget {
             textCapitalization: TextCapitalization.characters,
             decoration: InputDecoration(
               labelText: 'Kode Unik Serah Terima',
-              hintText: order.handoverToken,
+              hintText: 'Contoh: REV-COD-1234',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -446,18 +373,6 @@ class _CodeVerifyCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
             child: const Text('Verifikasi Kode Unik'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: order.isCompleted ? null : onQuickConfirm,
-            icon: const Icon(Icons.verified_outlined, size: 18),
-            label: const Text('Konfirmasi Cepat Kode Unik'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary),
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(vertical: 13),
-            ),
           ),
         ],
       ),

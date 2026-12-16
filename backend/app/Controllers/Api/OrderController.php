@@ -63,6 +63,13 @@ class OrderController extends ApiController
             if ($product === null || $product['status'] !== 'active') {
                 continue;
             }
+            if ((int) $product['user_id'] === $buyerId) {
+                return $this->respondError(
+                    'SELF_PURCHASE_NOT_ALLOWED',
+                    'Anda tidak dapat memesan barang yang Anda jual sendiri.',
+                    ResponseInterface::HTTP_UNPROCESSABLE_ENTITY
+                );
+            }
 
             $token   = 'REV-COD-' . random_int(1000, 9999);
             $orderId = (int) $orderModel->insert([

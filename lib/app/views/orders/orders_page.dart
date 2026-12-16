@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/orders_controller.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/product_image.dart';
@@ -12,8 +13,11 @@ class OrdersPage extends GetView<OrdersController> {
 
   @override
   Widget build(BuildContext context) {
+    final authController = Get.find<AuthController>();
+
     return Obx(() {
       final orders = controller.orders;
+      final currentUser = authController.currentUser.value;
 
       return Scaffold(
         backgroundColor: AppColors.background,
@@ -111,7 +115,11 @@ class OrdersPage extends GetView<OrdersController> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${order.formattedPrice} · ${order.handoverToken}',
+                                    order.isSellerFor(currentUser)
+                                        ? '${order.formattedPrice} · Kode: ${order.handoverToken}'
+                                        : '${order.formattedPrice} · ${order.deliveryMethod}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,

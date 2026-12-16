@@ -2,12 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:revora/app.dart';
+import 'package:revora/app/controllers/home_controller.dart';
+import 'package:revora/app/controllers/orders_controller.dart';
 import 'package:revora/app/models/auth_user.dart';
+import 'package:revora/app/models/order_item.dart';
 import 'package:revora/app/services/revora_api_client.dart';
+import 'package:revora/app/views/orders/handover_qr_page.dart';
 
 const AuthUser _testUser = AuthUser(
   name: 'Feryanto Pratama',
@@ -370,14 +375,53 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Serah Terima COD'), findsOneWidget);
-    expect(find.text('Kode Unik Serah Terima COD'), findsOneWidget);
+    expect(find.text('Kode Unik Serah Terima COD'), findsNothing);
+    expect(find.text('Konfirmasi Serah Terima COD'), findsOneWidget);
 
-    await tester.tap(find.text('Konfirmasi Pembeli'));
-    await tester.pump();
-    await tester.tap(find.text('Konfirmasi Cepat Kode Unik'));
+    final order = Get.find<OrdersController>().orders.first;
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('handover-token-field')),
+      order.handoverToken,
+    );
+    await tester.tap(find.text('Verifikasi Kode Unik'));
     await tester.pump();
 
     expect(find.text('Selesai'), findsOneWidget);
+  });
+
+  testWidgets('HandoverQrPage shows unique code only when user is seller', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const sellerUser = AuthUser(
+      id: 99,
+      name: 'Penjual Revora',
+      email: 'penjual@revora.id',
+    );
+    await tester.pumpWidget(const RevoraApp(initialUser: sellerUser));
+
+    final ordersController = Get.find<OrdersController>();
+    final seedProduct = ordersController.orders.first.product;
+    ordersController.orders.insert(
+      0,
+      CodOrder(
+        id: 'ord-seller-1',
+        product: seedProduct,
+        handoverToken: 'REV-COD-7777',
+        createdLabel: 'Baru saja',
+        buyerId: 12,
+        sellerId: 99,
+      ),
+    );
+
+    Get.to<void>(() => const HandoverQrPage(orderId: 'ord-seller-1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kode Unik Serah Terima COD'), findsOneWidget);
+    expect(find.text('REV-COD-7777'), findsOneWidget);
+    expect(find.text('Konfirmasi Serah Terima COD'), findsNothing);
   });
 
   testWidgets('Jelajah, Chat Penjual, Jual Barang, and Barang Saya work', (
@@ -423,6 +467,10 @@ void main() {
     await tester.ensureVisible(find.text('Terbitkan Barang'));
     await tester.tap(find.text('Terbitkan Barang'));
     await tester.pumpAndSettle();
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Scaffold).first),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
     expect(find.text('Headphone Test Revora'), findsWidgets);
 
@@ -436,6 +484,72 @@ void main() {
     await tester.tap(find.text('Tandai Terjual'));
     await tester.pump();
     expect(find.text('Terjual (1)'), findsOneWidget);
+  });
+
+  testWidgets('Seller cannot buy own product and sees COD code in Barang Saya', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const sellerUser = AuthUser(
+      id: 77,
+      name: 'Penjual Mandiri',
+      email: 'penjual77@revora.id',
+    );
+    await tester.pumpWidget(const RevoraApp(initialUser: sellerUser));
+
+    // Publish a product owned by current user.
+    await tester.tap(find.text('Jual'));
+    await tester.pump();
+    await tester.tap(find.text('Terapkan Saran'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('sell-title-field')),
+      'Kamera Milik Sendiri',
+    );
+    await tester.ensureVisible(find.text('Terbitkan Barang'));
+    await tester.tap(find.text('Terbitkan Barang'));
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Scaffold).first),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    // Open product detail and confirm buy/chat buttons are hidden for own item.
+    final ownItemFinder = find.text('Kamera Milik Sendiri').first;
+    await tester.ensureVisible(ownItemFinder);
+    await tester.tap(ownItemFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('+ Keranjang'), findsNothing);
+    expect(find.text('Chat Penjual'), findsNothing);
+    expect(find.text('Kelola di Barang Saya'), findsOneWidget);
+
+    // Attach a COD order for this listing and check Barang Saya shows the unique code.
+    final ordersController = Get.find<OrdersController>();
+    final ownProduct = ordersController.orders.first.product.copyWith(
+      id: Get.find<HomeController>().myListings.first.id,
+      title: 'Kamera Milik Sendiri',
+      isOwnedByCurrentUser: true,
+    );
+    ordersController.orders.insert(
+      0,
+      CodOrder(
+        id: 'ord-own-1',
+        product: ownProduct,
+        handoverToken: 'REV-COD-9090',
+        createdLabel: 'Baru saja',
+        buyerId: 10,
+        sellerId: 77,
+      ),
+    );
+
+    await tester.tap(find.text('Kelola di Barang Saya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kode Unik COD Pembeli'), findsOneWidget);
+    expect(find.text('REV-COD-9090'), findsOneWidget);
+    expect(find.text('Detail COD'), findsOneWidget);
   });
 
   testWidgets('Report listing dialog and post-COD seller review work cleanly', (
@@ -479,9 +593,12 @@ void main() {
     await tester.tap(find.textContaining('Buat Pesanan'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Konfirmasi Pembeli'));
-    await tester.pump();
-    await tester.tap(find.text('Konfirmasi Cepat Kode Unik'));
+    final order = Get.find<OrdersController>().orders.first;
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('handover-token-field')),
+      order.handoverToken,
+    );
+    await tester.tap(find.text('Verifikasi Kode Unik'));
     await tester.pump();
     ScaffoldMessenger.of(
       tester.element(find.byKey(const ValueKey<String>('submit-review-button'))),
