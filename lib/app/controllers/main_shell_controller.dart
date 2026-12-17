@@ -58,6 +58,12 @@ class MainShellController extends GetxController {
 
   void selectTab(int index) {
     currentIndex.value = index;
+    if (index == 3) {
+      final user = Get.find<AuthController>().currentUser.value;
+      if (user != null && (user.accessToken?.isNotEmpty ?? false)) {
+        unawaited(Get.find<ChatController>().syncFromApi(currentUserId: user.id));
+      }
+    }
   }
 
   Future<void> syncAllFromBackend() async {

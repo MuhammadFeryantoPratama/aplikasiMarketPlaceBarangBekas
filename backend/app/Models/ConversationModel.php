@@ -16,5 +16,6 @@ class ConversationModel extends Model
         'product_id',
         'buyer_id',
         'seller_id',
+        'updated_at',
     ];
 }

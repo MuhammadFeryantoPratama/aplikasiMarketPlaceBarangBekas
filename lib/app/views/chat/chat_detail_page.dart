@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/chat_controller.dart';
 import '../../models/chat_models.dart';
 import '../../routes/app_routes.dart';
@@ -23,6 +26,7 @@ class ChatDetailPage extends StatefulWidget {
 
 class _ChatDetailPageState extends State<ChatDetailPage> {
   final TextEditingController _messageController = TextEditingController();
+  Timer? _pollTimer;
 
   static const List<String> _quickReplies = <String>[
     'Apakah masih tersedia?',
@@ -31,9 +35,32 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
   ];
 
   ChatController get _controller => Get.find<ChatController>();
+  AuthController get _authController => Get.find<AuthController>();
+
+  @override
+  void initState() {
+    super.initState();
+    _syncMessages();
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      _syncMessages();
+    });
+  }
+
+  void _syncMessages() {
+    final user = _authController.currentUser.value;
+    if (user != null && (user.accessToken?.isNotEmpty ?? false)) {
+      unawaited(
+        _controller.syncConversationMessages(
+          widget.conversationId,
+          currentUserId: user.id,
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _messageController.dispose();
     super.dispose();
   }
