@@ -20,6 +20,15 @@ class ChatController extends GetxController {
   final RxString searchQuery = ''.obs;
   final Map<String, Future<String?>> _pendingConversationCreations =
       <String, Future<String?>>{};
+  int? _activeUserId;
+
+  /// Clears in-memory conversations and pending state when signing out.
+  void resetForLogout() {
+    _activeUserId = null;
+    _conversations.clear();
+    _pendingConversationCreations.clear();
+    searchQuery.value = '';
+  }
 
   int get totalUnreadCount => _conversations.fold<int>(
         0,
@@ -42,6 +51,12 @@ class ChatController extends GetxController {
   }
 
   Future<void> syncFromApi({int? currentUserId}) async {
+    if (currentUserId != null && currentUserId != _activeUserId) {
+      _activeUserId = currentUserId;
+      _conversations.clear();
+      _pendingConversationCreations.clear();
+    }
+
     final client = _apiClient;
     if (client == null || (client.authToken?.isEmpty ?? true)) {
       return;

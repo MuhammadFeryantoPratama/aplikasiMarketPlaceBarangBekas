@@ -138,6 +138,11 @@ class CartController extends GetxController {
     }
   }
 
+  /// Clears in-memory cart items on logout without calling the API.
+  void clearLocal() {
+    items.clear();
+  }
+
   void clearCart() {
     if (items.isEmpty) {
       return;

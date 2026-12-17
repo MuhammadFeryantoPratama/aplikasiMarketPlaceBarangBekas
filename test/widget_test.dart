@@ -7,12 +7,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:revora/app.dart';
+import 'package:revora/app/controllers/auth_controller.dart';
+import 'package:revora/app/controllers/chat_controller.dart';
 import 'package:revora/app/controllers/home_controller.dart';
 import 'package:revora/app/controllers/orders_controller.dart';
 import 'package:revora/app/models/auth_user.dart';
 import 'package:revora/app/models/order_item.dart';
 import 'package:revora/app/services/revora_api_client.dart';
 import 'package:revora/app/views/orders/handover_qr_page.dart';
+import 'package:revora/app/views/orders/orders_page.dart';
 
 const AuthUser _testUser = AuthUser(
   name: 'Feryanto Pratama',
@@ -637,5 +640,132 @@ void main() {
     expect(find.text('Scan Benda Baru (ML Kit)'), findsOneWidget);
     expect(find.text('Scan Kamera'), findsWidgets);
     expect(find.text('Pilih Galeri'), findsWidgets);
+  });
+
+  testWidgets('Chat clears on logout and OrdersPage hides seller-side orders', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const userA = AuthUser(
+      id: 10,
+      name: 'User A',
+      email: 'a@revora.id',
+      accessToken: 'tok-a',
+    );
+    const userB = AuthUser(
+      id: 20,
+      name: 'User B',
+      email: 'b@revora.id',
+      accessToken: 'tok-b',
+    );
+
+    final mockClient = RevoraApiClient(
+      httpClient: MockClient((http.Request request) async {
+        final authHeader = request.headers['Authorization'] ?? '';
+        if (request.url.path.endsWith('/categories')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 1,
+                  'name': 'Elektronik',
+                  'slug': 'elektronik',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/conversations')) {
+          if (authHeader.contains('tok-a')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'data': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 1,
+                    'product_id': 1,
+                    'buyer_id': 10,
+                    'seller_id': 2,
+                    'product_title': 'Barang Chat User A',
+                    'product_price': 100000,
+                    'product_image_url': 'assets/images/headphones.jpg',
+                    'buyer_name': 'User A',
+                    'seller_name': 'Penjual X',
+                    'seller_city': 'Banjarmasin',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+          200,
+        );
+      }),
+      baseUrl: 'http://localhost:8080/api',
+      authToken: 'tok-a',
+    );
+
+    await tester.pumpWidget(RevoraApp(initialUser: userA, apiClient: mockClient));
+    await tester.pumpAndSettle();
+
+    expect(
+      Get.find<ChatController>().conversations.any(
+        (c) => c.productTitle == 'Barang Chat User A',
+      ),
+      isTrue,
+    );
+
+    Get.find<AuthController>().logout();
+    await tester.pumpAndSettle();
+    expect(Get.find<ChatController>().conversations, isEmpty);
+
+    mockClient.authToken = 'tok-b';
+    Get.find<AuthController>().currentUser.value = userB;
+    await tester.pumpAndSettle();
+
+    expect(
+      Get.find<ChatController>().conversations.any(
+        (c) => c.productTitle == 'Barang Chat User A',
+      ),
+      isFalse,
+    );
+
+    final ordersController = Get.find<OrdersController>();
+    final seedProduct = Get.find<HomeController>().allProducts.first;
+    ordersController.orders.assignAll(<CodOrder>[
+      CodOrder(
+        id: 'ord-selling',
+        product: seedProduct.copyWith(title: 'Barang Yang Saya Jual'),
+        handoverToken: 'REV-COD-1111',
+        createdLabel: 'Baru saja',
+        buyerId: 99,
+        sellerId: 20,
+      ),
+      CodOrder(
+        id: 'ord-buying',
+        product: seedProduct.copyWith(title: 'Barang Yang Saya Beli'),
+        handoverToken: 'REV-COD-2222',
+        createdLabel: 'Baru saja',
+        buyerId: 20,
+        sellerId: 99,
+      ),
+    ]);
+
+    Get.to<void>(() => const OrdersPage());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Barang Yang Saya Beli'), findsOneWidget);
+    expect(find.text('Barang Yang Saya Jual'), findsNothing);
   });
 }

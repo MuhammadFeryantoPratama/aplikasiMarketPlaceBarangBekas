@@ -48,6 +48,12 @@ class OrdersController extends GetxController {
     return null;
   }
 
+  /// Clears in-memory orders and review state when signing out.
+  void resetForLogout() {
+    orders.clear();
+    submittedOrderReviews.clear();
+  }
+
   Future<void> syncFromApi() async {
     final client = _apiClient;
     if (client == null || (client.authToken?.isEmpty ?? true)) {

@@ -16,8 +16,10 @@ class OrdersPage extends GetView<OrdersController> {
     final authController = Get.find<AuthController>();
 
     return Obx(() {
-      final orders = controller.orders;
       final currentUser = authController.currentUser.value;
+      final orders = controller.orders
+          .where((order) => !order.isSellerFor(currentUser))
+          .toList();
 
       return Scaffold(
         backgroundColor: AppColors.background,
@@ -32,7 +34,7 @@ class OrdersPage extends GetView<OrdersController> {
                 child: Padding(
                   padding: EdgeInsets.all(32),
                   child: Text(
-                    'Belum ada pesanan COD aktif. Buat pesanan dari Keranjang Belanja.',
+                    'Belum ada pesanan pembelian COD aktif. Buat pesanan dari Keranjang Belanja.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13.5,

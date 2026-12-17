@@ -115,8 +115,12 @@ class OrderController extends ApiController
         }
 
         $userId = (int) $auth['id'];
-        if ((int) $order['buyer_id'] !== $userId && (int) $order['seller_id'] !== $userId) {
-            return $this->respondError('FORBIDDEN', 'Akses pesanan ditolak.', ResponseInterface::HTTP_FORBIDDEN);
+        if ((int) $order['buyer_id'] !== $userId) {
+            return $this->respondError(
+                'FORBIDDEN',
+                'Hanya pembeli yang dapat mengonfirmasi serah terima COD.',
+                ResponseInterface::HTTP_FORBIDDEN
+            );
         }
 
         if ($order['status'] === 'completed') {

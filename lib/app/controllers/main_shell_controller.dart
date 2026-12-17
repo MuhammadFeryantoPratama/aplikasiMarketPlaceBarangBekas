@@ -28,11 +28,18 @@ class MainShellController extends GetxController {
         final token = user.accessToken;
         if (token != null && token.isNotEmpty && token != _lastSyncedToken) {
           _lastSyncedToken = token;
+          Get.find<ChatController>().resetForLogout();
+          Get.find<CartController>().clearLocal();
+          Get.find<OrdersController>().resetForLogout();
           unawaited(syncAllFromBackend());
         }
       } else {
         _lastSyncedToken = null;
         currentIndex.value = 0;
+        Get.find<ChatController>().resetForLogout();
+        Get.find<CartController>().clearLocal();
+        Get.find<OrdersController>().resetForLogout();
+        Get.find<MlScanController>().history.clear();
       }
     });
 
