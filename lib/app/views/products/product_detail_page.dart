@@ -41,6 +41,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   void _addToCart(Product product) {
+    if (product.isOwnedByCurrentUser) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Anda tidak dapat membeli barang yang Anda jual sendiri.'),
+          ),
+        );
+      return;
+    }
     final added = _cartController.addProduct(product);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -268,6 +278,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             location: product.location,
                             rating: product.sellerRating,
                             reviewCount: product.sellerReviewCount,
+                            isOwnProduct: product.isOwnedByCurrentUser,
                             onChatTap: () => _openChat(product),
                           ),
                           const SizedBox(height: 12),
@@ -332,9 +343,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               ),
             ),
             _DetailBottomBar(
+              isOwnProduct: product.isOwnedByCurrentUser,
               inCart: _cartController.containsProduct(product.id),
               onChatTap: () => _openChat(product),
               onAddCartTap: () => _addToCart(product),
+              onManageListingTap: () => Get.toNamed<void>(AppRoutes.myListings),
             ),
           ],
         ),
@@ -586,6 +599,7 @@ class _SellerInfoCard extends StatelessWidget {
     required this.location,
     required this.rating,
     required this.reviewCount,
+    required this.isOwnProduct,
     required this.onChatTap,
   });
 
@@ -593,6 +607,7 @@ class _SellerInfoCard extends StatelessWidget {
   final String location;
   final double rating;
   final int reviewCount;
+  final bool isOwnProduct;
   final VoidCallback onChatTap;
 
   @override
@@ -647,17 +662,37 @@ class _SellerInfoCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            onPressed: onChatTap,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.border),
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          if (!isOwnProduct) ...<Widget>[
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: onChatTap,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.border),
+                shape: const StadiumBorder(),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              ),
+              child: const Text('Chat', style: TextStyle(fontSize: 12.5)),
             ),
-            child: const Text('Chat', style: TextStyle(fontSize: 12.5)),
-          ),
+          ] else ...<Widget>[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primaryTint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Text(
+                'Barang Anda',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -666,14 +701,18 @@ class _SellerInfoCard extends StatelessWidget {
 
 class _DetailBottomBar extends StatelessWidget {
   const _DetailBottomBar({
+    required this.isOwnProduct,
     required this.inCart,
     required this.onChatTap,
     required this.onAddCartTap,
+    required this.onManageListingTap,
   });
 
+  final bool isOwnProduct;
   final bool inCart;
   final VoidCallback onChatTap;
   final VoidCallback onAddCartTap;
+  final VoidCallback onManageListingTap;
 
   @override
   Widget build(BuildContext context) {
@@ -685,39 +724,59 @@ class _DetailBottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: onChatTap,
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                label: const Text('Chat Penjual'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
+        child: isOwnProduct
+            ? SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onManageListingTap,
+                  icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                  label: const Text('Kelola di Barang Saya'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
+                  ),
                 ),
+              )
+            : Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onChatTap,
+                      icon: const Icon(Icons.chat_bubble_outline_rounded,
+                          size: 18),
+                      label: const Text('Chat Penjual'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary),
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onAddCartTap,
+                      icon: Icon(
+                        inCart
+                            ? Icons.check_rounded
+                            : Icons.add_shopping_cart_rounded,
+                        size: 18,
+                      ),
+                      label: Text(inCart ? 'Di Keranjang' : '+ Keranjang'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: onAddCartTap,
-                icon: Icon(
-                  inCart ? Icons.check_rounded : Icons.add_shopping_cart_rounded,
-                  size: 18,
-                ),
-                label: Text(inCart ? 'Di Keranjang' : '+ Keranjang'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

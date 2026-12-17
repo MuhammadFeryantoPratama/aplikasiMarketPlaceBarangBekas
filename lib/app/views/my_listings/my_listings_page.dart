@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/main_shell_controller.dart';
+import '../../controllers/orders_controller.dart';
+import '../../models/order_item.dart';
 import '../../models/product.dart';
+import '../../routes/app_routes.dart';
 import '../../widgets/product_image.dart';
 
 enum _MyListingFilter {
@@ -31,6 +35,7 @@ class _MyListingsPageState extends State<MyListingsPage> {
 
   HomeController get _homeController => Get.find<HomeController>();
   MainShellController get _shellController => Get.find<MainShellController>();
+  OrdersController get _ordersController => Get.find<OrdersController>();
 
   List<Product> _filtered(List<Product> items) {
     return switch (_filter) {
@@ -241,8 +246,37 @@ class _MyListingsPageState extends State<MyListingsPage> {
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final product = visible[index];
+                        final codOrder =
+                            _ordersController.findLatestOrderForProduct(
+                          product.id,
+                        );
                         return _MyListingCard(
                           product: product,
+                          codOrder: codOrder,
+                          onCopyCodCode: codOrder == null
+                              ? null
+                              : () {
+                                  Clipboard.setData(
+                                    ClipboardData(
+                                      text: codOrder.handoverToken,
+                                    ),
+                                  );
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Kode unik COD berhasil disalin.',
+                                        ),
+                                      ),
+                                    );
+                                },
+                          onOpenCodHandover: codOrder == null
+                              ? null
+                              : () => Get.toNamed<void>(
+                                    AppRoutes.handoverQr,
+                                    arguments: codOrder.id,
+                                  ),
                           onEdit: () => _showEditDialog(product),
                           onMarkSold: () => _homeController.updateProductStatus(
                             product.id,
@@ -270,6 +304,9 @@ class _MyListingsPageState extends State<MyListingsPage> {
 class _MyListingCard extends StatelessWidget {
   const _MyListingCard({
     required this.product,
+    required this.codOrder,
+    required this.onCopyCodCode,
+    required this.onOpenCodHandover,
     required this.onEdit,
     required this.onMarkSold,
     required this.onDelete,
@@ -277,6 +314,9 @@ class _MyListingCard extends StatelessWidget {
   });
 
   final Product product;
+  final CodOrder? codOrder;
+  final VoidCallback? onCopyCodCode;
+  final VoidCallback? onOpenCodHandover;
   final VoidCallback onEdit;
   final VoidCallback onMarkSold;
   final VoidCallback onDelete;
@@ -367,6 +407,83 @@ class _MyListingCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (codOrder != null) ...<Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.primaryTint,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.confirmation_number_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          codOrder!.isCompleted
+                              ? 'Kode COD Selesai'
+                              : 'Kode Unik COD Pembeli',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          codOrder!.handoverToken,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onCopyCodCode != null)
+                    IconButton(
+                      tooltip: 'Salin kode unik',
+                      onPressed: onCopyCodCode,
+                      icon: const Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  if (onOpenCodHandover != null)
+                    TextButton(
+                      onPressed: onOpenCodHandover,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Detail COD',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 10),
           Row(

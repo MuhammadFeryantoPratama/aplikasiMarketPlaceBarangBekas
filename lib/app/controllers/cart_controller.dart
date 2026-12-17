@@ -78,7 +78,7 @@ class CartController extends GetxController {
   }
 
   bool addProduct(Product product) {
-    if (containsProduct(product.id)) {
+    if (product.isOwnedByCurrentUser || containsProduct(product.id)) {
       return false;
     }
     items.insert(0, CartItem(product: product, isSelected: true));
@@ -136,6 +136,11 @@ class CartController extends GetxController {
             .catchError((_) => <String, dynamic>{}),
       );
     }
+  }
+
+  /// Clears in-memory cart items on logout without calling the API.
+  void clearLocal() {
+    items.clear();
   }
 
   void clearCart() {

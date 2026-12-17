@@ -278,6 +278,15 @@ class ProfilePage extends GetView<AuthController> {
           ),
         ];
 
+        final activeListingCount = _homeController.myListings
+            .where((p) => p.status != ProductStatus.deleted)
+            .length;
+        final displayedSellingCount =
+            (user.accessToken?.isNotEmpty ?? false) ||
+                    _homeController.myListings.isNotEmpty
+                ? activeListingCount
+                : user.sellingCount;
+
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(
@@ -299,7 +308,7 @@ class ProfilePage extends GetView<AuthController> {
                 children: <Widget>[
                   Expanded(
                     child: ProfileStatCard(
-                      value: user.sellingCount,
+                      value: displayedSellingCount,
                       label: 'Barang dijual',
                       onTap: () => Get.toNamed<void>(AppRoutes.myListings),
                     ),

@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 
 import 'package:revora/app/controllers/auth_controller.dart';
 import 'package:revora/app/controllers/home_controller.dart';
+import 'package:revora/app/models/product.dart';
 import 'package:revora/app/services/product_repository.dart';
 import 'package:revora/app/services/revora_api_client.dart';
 
@@ -175,5 +176,79 @@ void main() {
     expect(homeController.latestProducts.length, 1);
     expect(homeController.latestProducts.first.title, 'Laptop Bekas Mulus');
     expect(homeController.latestProducts.first.isOwnedByCurrentUser, isTrue);
+  });
+
+  test('HomeController.syncFromApi preserves pending local owned listings', () async {
+    final mockHttp = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/categories')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/products')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 10,
+                'user_id': 2,
+                'category_id': 1,
+                'category_slug': 'elektronik',
+                'title': 'Barang Orang Lain',
+                'price': 100000,
+                'condition': 'Good',
+                'location': 'Banjarmasin',
+                'image_url': 'assets/images/keyboard.jpg',
+                'is_recommended': false,
+                'is_latest': true,
+                'status': 'active',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+        200,
+      );
+    });
+
+    final client = RevoraApiClient(
+      httpClient: mockHttp,
+      baseUrl: 'http://localhost:8080/api',
+      authToken: 'tok-123',
+    );
+    final homeController = HomeController(
+      repository: const LocalMockProductRepository(),
+      apiClient: client,
+    )..onInit();
+
+    homeController.addProduct(
+      const Product(
+        id: 'prod-123456',
+        title: 'Barang Baru Saya',
+        price: 250000,
+        condition: 'Like New',
+        location: 'Banjarmasin',
+        categoryId: 'elektronik',
+        imageAsset: 'assets/images/headphones.jpg',
+        isOwnedByCurrentUser: true,
+      ),
+    );
+
+    await homeController.syncFromApi(currentUserId: 1);
+
+    expect(
+      homeController.myListings.any((p) => p.title == 'Barang Baru Saya'),
+      isTrue,
+    );
   });
 }

@@ -18,6 +18,22 @@ class ChatController extends GetxController {
   final RevoraApiClient? _apiClient;
   final RxList<ChatConversation> _conversations = <ChatConversation>[].obs;
   final RxString searchQuery = ''.obs;
+  final Map<String, Future<String?>> _pendingConversationCreations =
+      <String, Future<String?>>{};
+  final Map<String, String> _idAliases = <String, String>{};
+  int? _activeUserId;
+
+  String _resolveId(String conversationId) =>
+      _idAliases[conversationId] ?? conversationId;
+
+  /// Clears in-memory conversations and pending state when signing out.
+  void resetForLogout() {
+    _activeUserId = null;
+    _conversations.clear();
+    _pendingConversationCreations.clear();
+    _idAliases.clear();
+    searchQuery.value = '';
+  }
 
   int get totalUnreadCount => _conversations.fold<int>(
         0,
@@ -40,6 +56,13 @@ class ChatController extends GetxController {
   }
 
   Future<void> syncFromApi({int? currentUserId}) async {
+    if (currentUserId != null && currentUserId != _activeUserId) {
+      _activeUserId = currentUserId;
+      _conversations.clear();
+      _pendingConversationCreations.clear();
+      _idAliases.clear();
+    }
+
     final client = _apiClient;
     if (client == null || (client.authToken?.isEmpty ?? true)) {
       return;
@@ -98,11 +121,60 @@ class ChatController extends GetxController {
         );
       }
 
-      if (synced.isNotEmpty) {
-        _conversations.assignAll(synced);
+      if (_activeUserId != currentUserId) {
+        return;
       }
+      _conversations.assignAll(synced);
     } catch (_) {
       // Keep local seed conversations when offline.
+    }
+  }
+
+  /// Refreshes messages for a single conversation from CI4 so incoming replies appear live.
+  Future<void> syncConversationMessages(
+    String conversationId, {
+    int? currentUserId,
+  }) async {
+    final client = _apiClient;
+    if (client == null || (client.authToken?.isEmpty ?? true)) {
+      return;
+    }
+
+    final resolvedId = _resolveId(conversationId);
+    if (int.tryParse(resolvedId) == null) {
+      return;
+    }
+
+    try {
+      final msgRes = await client.get('/conversations/$resolvedId/messages');
+      if (currentUserId != null && _activeUserId != currentUserId) {
+        return;
+      }
+      final rawMsgs = msgRes['data'];
+      if (rawMsgs is! List) {
+        return;
+      }
+
+      final fetched = rawMsgs.whereType<Map<String, dynamic>>().map((msg) {
+        final senderId = (msg['sender_id'] as num?)?.toInt();
+        return ChatMessage(
+          id: (msg['id'] ?? '').toString(),
+          text: (msg['content'] ?? '').toString(),
+          isMine: currentUserId != null && senderId == currentUserId,
+          timeLabel: _formatTimestamp(msg['created_at']?.toString()),
+        );
+      }).toList();
+
+      _conversations.assignAll(
+        _conversations.map((conv) {
+          if (conv.id != resolvedId) {
+            return conv;
+          }
+          return conv.copyWith(messages: fetched);
+        }).toList(),
+      );
+    } catch (_) {
+      // Keep existing messages if offline.
     }
   }
 
@@ -197,8 +269,9 @@ class ChatController extends GetxController {
   }
 
   ChatConversation? findById(String conversationId) {
+    final targetId = _resolveId(conversationId);
     for (final conv in _conversations) {
-      if (conv.id == conversationId) {
+      if (conv.id == targetId || conv.id == conversationId) {
         return conv;
       }
     }
@@ -240,12 +313,16 @@ class ChatController extends GetxController {
     if (numericProductId != null &&
         client != null &&
         (client.authToken?.isNotEmpty ?? false)) {
-      unawaited(_syncCreatedConversation(client, localId, numericProductId));
+      _pendingConversationCreations[localId] = _syncCreatedConversation(
+        client,
+        localId,
+        numericProductId,
+      );
     }
     return created;
   }
 
-  Future<void> _syncCreatedConversation(
+  Future<String?> _syncCreatedConversation(
     RevoraApiClient client,
     String localId,
     int productId,
@@ -259,6 +336,25 @@ class ChatController extends GetxController {
       if (data is Map<String, dynamic>) {
         final serverId = (data['id'] ?? '').toString();
         if (serverId.isNotEmpty) {
+          _idAliases[localId] = serverId;
+          final existingConv = findById(localId);
+          final initialMessage = existingConv?.messages.firstOrNull;
+          if (initialMessage != null) {
+            try {
+              final existingMsgsRes = await client.get(
+                '/conversations/$serverId/messages',
+              );
+              final existingMsgs = existingMsgsRes['data'];
+              if (existingMsgs is List && existingMsgs.isEmpty) {
+                await client.post(
+                  '/conversations/$serverId/messages',
+                  body: <String, dynamic>{'content': initialMessage.text},
+                );
+              }
+            } catch (_) {
+              // Ignore if initial greeting sync fails.
+            }
+          }
           _conversations.assignAll(
             _conversations
                 .map((conv) {
@@ -279,17 +375,22 @@ class ChatController extends GetxController {
                 })
                 .toList(),
           );
+          return serverId;
         }
       }
     } catch (_) {
       // Keep local conversation when offline.
+    } finally {
+      _pendingConversationCreations.remove(localId);
     }
+    return null;
   }
 
   void markAsRead(String conversationId) {
+    final targetId = _resolveId(conversationId);
     var changed = false;
     final updated = _conversations.map((conv) {
-      if (conv.id == conversationId && conv.unreadCount > 0) {
+      if (conv.id == targetId && conv.unreadCount > 0) {
         changed = true;
         return conv.copyWith(unreadCount: 0);
       }
@@ -306,6 +407,7 @@ class ChatController extends GetxController {
       return;
     }
 
+    final targetId = _resolveId(conversationId);
     final newMessage = ChatMessage(
       id: 'm-${DateTime.now().microsecondsSinceEpoch}',
       text: text,
@@ -316,7 +418,7 @@ class ChatController extends GetxController {
     _conversations.assignAll(
       _conversations
           .map((conv) {
-            if (conv.id != conversationId) {
+            if (conv.id != targetId) {
               return conv;
             }
             return conv.copyWith(
@@ -327,19 +429,37 @@ class ChatController extends GetxController {
           .toList(),
     );
 
-    final numericConvId = int.tryParse(conversationId);
     final client = _apiClient;
-    if (numericConvId != null &&
-        client != null &&
-        (client.authToken?.isNotEmpty ?? false)) {
-      unawaited(
-        client
-            .post(
-              '/conversations/$numericConvId/messages',
-              body: <String, dynamic>{'content': text},
-            )
-            .catchError((_) => <String, dynamic>{}),
+    if (client != null && (client.authToken?.isNotEmpty ?? false)) {
+      unawaited(_sendMessageRemote(client, conversationId, text));
+    }
+  }
+
+  Future<void> _sendMessageRemote(
+    RevoraApiClient client,
+    String conversationId,
+    String text,
+  ) async {
+    var targetId = int.tryParse(_resolveId(conversationId));
+    if (targetId == null) {
+      final pending = _pendingConversationCreations[conversationId];
+      if (pending != null) {
+        final resolvedId = await pending;
+        targetId = resolvedId != null ? int.tryParse(resolvedId) : null;
+      } else {
+        targetId = int.tryParse(_resolveId(conversationId));
+      }
+    }
+    if (targetId == null) {
+      return;
+    }
+    try {
+      await client.post(
+        '/conversations/$targetId/messages',
+        body: <String, dynamic>{'content': text},
       );
+    } catch (_) {
+      // Keep optimistic local message if offline.
     }
   }
 

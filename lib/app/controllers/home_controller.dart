@@ -169,8 +169,17 @@ class HomeController extends GetxController {
         }
       }
 
-      if (synced.isNotEmpty) {
-        _allProducts.assignAll(synced);
+      final pendingLocalOwned = _allProducts
+          .where(
+            (product) =>
+                product.isOwnedByCurrentUser &&
+                product.id.startsWith('prod-') &&
+                !seenIds.contains(product.id),
+          )
+          .toList();
+
+      if (synced.isNotEmpty || pendingLocalOwned.isNotEmpty) {
+        _allProducts.assignAll(<Product>[...pendingLocalOwned, ...synced]);
       }
     } catch (_) {
       // Retain local seed data when CI4 server is offline or unreachable.
@@ -316,19 +325,53 @@ class HomeController extends GetxController {
             }
           }
 
-          _allProducts.assignAll(
-            _allProducts
-                .map(
-                  (item) => item.id == localProduct.id
-                      ? item.copyWith(id: serverId, imageAsset: serverImageUrl)
-                      : item,
-                )
-                .toList(),
-          );
+          var replaced = false;
+          final updatedList = _allProducts.map((item) {
+            if (item.id == localProduct.id) {
+              replaced = true;
+              return item.copyWith(
+                id: serverId,
+                imageAsset: serverImageUrl,
+                isOwnedByCurrentUser: true,
+              );
+            }
+            return item;
+          }).toList();
+
+          if (!replaced) {
+            updatedList.insert(
+              0,
+              localProduct.copyWith(
+                id: serverId,
+                imageAsset: serverImageUrl,
+                isOwnedByCurrentUser: true,
+              ),
+            );
+          }
+
+          _allProducts.assignAll(updatedList);
         }
       }
+    } on ApiServerException catch (e) {
+      _allProducts.removeWhere((item) => item.id == localProduct.id);
+      if (Get.isSnackbarOpen == false) {
+        Get.snackbar(
+          'Gagal menyimpan ke database',
+          e.message,
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+    } on ApiConnectionException catch (e) {
+      _allProducts.removeWhere((item) => item.id == localProduct.id);
+      if (Get.isSnackbarOpen == false) {
+        Get.snackbar(
+          'Tidak terhubung ke database',
+          e.message,
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
     } catch (_) {
-      // Keep local listing if offline.
+      // Keep local listing on unexpected non-API errors.
     }
   }
 

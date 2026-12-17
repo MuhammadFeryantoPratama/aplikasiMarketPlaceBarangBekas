@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/chat_controller.dart';
 import '../../routes/app_routes.dart';
 
@@ -16,13 +19,32 @@ class ChatListPage extends StatefulWidget {
 
 class _ChatListPageState extends State<ChatListPage> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _pollTimer;
 
   ChatController get _controller => Get.find<ChatController>();
+  AuthController get _authController => Get.find<AuthController>();
+
+  @override
+  void initState() {
+    super.initState();
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      final user = _authController.currentUser.value;
+      if (user != null && (user.accessToken?.isNotEmpty ?? false)) {
+        unawaited(_controller.syncFromApi(currentUserId: user.id));
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshChats() async {
+    final userId = _authController.currentUser.value?.id;
+    await _controller.syncFromApi(currentUserId: userId);
   }
 
   @override
@@ -34,16 +56,30 @@ class _ChatListPageState extends State<ChatListPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Text(
-                'Chat',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.3,
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      'Chat',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Muat ulang chat',
+                    onPressed: _refreshChats,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -85,17 +121,26 @@ class _ChatListPageState extends State<ChatListPage> {
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: conversations.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Belum ada percakapan.',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: _refreshChats,
+                child: conversations.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const <Widget>[
+                          SizedBox(height: 140),
+                          Center(
+                            child: Text(
+                              'Belum ada percakapan.',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                       itemCount: conversations.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -226,6 +271,7 @@ class _ChatListPageState extends State<ChatListPage> {
                         );
                       },
                     ),
+              ),
             ),
           ],
         );

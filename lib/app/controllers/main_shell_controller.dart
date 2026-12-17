@@ -12,6 +12,7 @@ import 'orders_controller.dart';
 /// GetX MVC controller governing the 5-tab navigation shell and backend sync.
 class MainShellController extends GetxController {
   final RxInt currentIndex = 0.obs;
+  String? _lastSyncedToken;
 
   @override
   void onInit() {
@@ -24,11 +25,21 @@ class MainShellController extends GetxController {
         if (user.city.isNotEmpty) {
           home.selectCity(user.city);
         }
-        if (user.accessToken?.isNotEmpty ?? false) {
+        final token = user.accessToken;
+        if (token != null && token.isNotEmpty && token != _lastSyncedToken) {
+          _lastSyncedToken = token;
+          Get.find<ChatController>().resetForLogout();
+          Get.find<CartController>().clearLocal();
+          Get.find<OrdersController>().resetForLogout();
           unawaited(syncAllFromBackend());
         }
       } else {
+        _lastSyncedToken = null;
         currentIndex.value = 0;
+        Get.find<ChatController>().resetForLogout();
+        Get.find<CartController>().clearLocal();
+        Get.find<OrdersController>().resetForLogout();
+        Get.find<MlScanController>().history.clear();
       }
     });
 
@@ -37,7 +48,9 @@ class MainShellController extends GetxController {
       if (initialUser.city.isNotEmpty) {
         home.selectCity(initialUser.city);
       }
-      if (initialUser.accessToken?.isNotEmpty ?? false) {
+      final token = initialUser.accessToken;
+      if (token != null && token.isNotEmpty && token != _lastSyncedToken) {
+        _lastSyncedToken = token;
         unawaited(syncAllFromBackend());
       }
     }
@@ -45,6 +58,12 @@ class MainShellController extends GetxController {
 
   void selectTab(int index) {
     currentIndex.value = index;
+    if (index == 3) {
+      final user = Get.find<AuthController>().currentUser.value;
+      if (user != null && (user.accessToken?.isNotEmpty ?? false)) {
+        unawaited(Get.find<ChatController>().syncFromApi(currentUserId: user.id));
+      }
+    }
   }
 
   Future<void> syncAllFromBackend() async {
