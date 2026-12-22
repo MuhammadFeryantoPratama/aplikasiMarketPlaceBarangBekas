@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 
 import 'package:revora/app/controllers/auth_controller.dart';
 import 'package:revora/app/controllers/home_controller.dart';
+import 'package:revora/app/controllers/orders_controller.dart';
 import 'package:revora/app/models/product.dart';
 import 'package:revora/app/services/product_repository.dart';
 import 'package:revora/app/services/revora_api_client.dart';
@@ -250,5 +251,82 @@ void main() {
       homeController.myListings.any((p) => p.title == 'Barang Baru Saya'),
       isTrue,
     );
+  });
+
+  test('OrdersController aliases local order id to server order id after sync', () async {
+    final mockHttp = MockClient((http.Request request) async {
+      if (request.method == 'POST' && request.url.path.endsWith('/orders')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 42,
+                'product_id': 1,
+                'buyer_id': 10,
+                'seller_id': 2,
+                'price': 2150000,
+                'handover_token': 'REV-COD-4242',
+                'status': 'pending_handover',
+              },
+            ],
+          }),
+          201,
+        );
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/orders')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 42,
+                'product_id': 1,
+                'buyer_id': 10,
+                'seller_id': 2,
+                'product_title': 'Sony WH-1000XM4 Wireless',
+                'product_location': 'Banjarmasin',
+                'product_image_url': 'assets/images/headphones.jpg',
+                'seller_name': 'Ucup Pratama',
+                'price': 2150000,
+                'handover_token': 'REV-COD-4242',
+                'status': 'pending_handover',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+        200,
+      );
+    });
+
+    final client = RevoraApiClient(
+      httpClient: mockHttp,
+      baseUrl: 'http://localhost:8080/api',
+      authToken: 'tok-123',
+    );
+    final ordersController = OrdersController(apiClient: client);
+
+    final created = ordersController.createOrders(const <Product>[
+      Product(
+        id: '1',
+        title: 'Sony WH-1000XM4 Wireless',
+        price: 2150000,
+        condition: 'Like New',
+        location: 'Banjarmasin',
+        categoryId: 'elektronik',
+        imageAsset: 'assets/images/headphones.jpg',
+      ),
+    ]);
+
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final resolved = ordersController.findById(created.first.id);
+    expect(resolved, isNotNull);
+    expect(resolved!.id, '42');
+    expect(resolved.handoverToken, 'REV-COD-4242');
   });
 }

@@ -707,6 +707,48 @@ void main() {
             200,
           );
         }
+        if (request.url.path.endsWith('/orders') && request.method == 'GET') {
+          if (authHeader.contains('tok-b')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'data': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'ord-selling',
+                    'product_id': '1',
+                    'buyer_id': '99',
+                    'seller_id': '20',
+                    'product_title': 'Barang Yang Saya Jual',
+                    'product_location': 'Banjarmasin',
+                    'product_image_url': 'assets/images/headphones.jpg',
+                    'seller_name': 'User B',
+                    'price': '150000',
+                    'handover_token': 'REV-COD-1111',
+                    'status': 'pending_handover',
+                  },
+                  <String, dynamic>{
+                    'id': 'ord-buying',
+                    'product_id': '2',
+                    'buyer_id': '20',
+                    'seller_id': '99',
+                    'product_title': 'Barang Yang Saya Beli',
+                    'product_location': 'Banjarmasin',
+                    'product_image_url': 'assets/images/camera.jpg',
+                    'seller_name': 'Penjual Lain',
+                    'price': '250000',
+                    'handover_token': 'REV-COD-2222',
+                    'status': 'pending_handover',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
+            200,
+          );
+        }
         return http.Response(
           jsonEncode(<String, dynamic>{'success': true, 'data': <dynamic>[]}),
           200,
@@ -766,6 +808,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Barang Yang Saya Beli'), findsOneWidget);
-    expect(find.text('Barang Yang Saya Jual'), findsNothing);
+    expect(find.text('Pembelian'), findsOneWidget);
+    expect(find.textContaining('REV-COD-2222'), findsNothing);
+
+    expect(find.text('Barang Yang Saya Jual'), findsOneWidget);
+    expect(find.text('Penjualan'), findsOneWidget);
+    expect(find.textContaining('REV-COD-1111'), findsOneWidget);
   });
 }

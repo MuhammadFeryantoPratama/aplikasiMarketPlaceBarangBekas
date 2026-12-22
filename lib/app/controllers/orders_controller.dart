@@ -28,10 +28,14 @@ class OrdersController extends GetxController {
   final RevoraApiClient? _apiClient;
   final RxList<CodOrder> orders = <CodOrder>[].obs;
   final RxMap<String, int> submittedOrderReviews = <String, int>{}.obs;
+  final Map<String, String> _idAliases = <String, String>{};
+
+  String _resolveId(String orderId) => _idAliases[orderId] ?? orderId;
 
   CodOrder? findById(String orderId) {
+    final targetId = _resolveId(orderId);
     for (final order in orders) {
-      if (order.id == orderId) {
+      if (order.id == targetId || order.id == orderId) {
         return order;
       }
     }
@@ -52,6 +56,14 @@ class OrdersController extends GetxController {
   void resetForLogout() {
     orders.clear();
     submittedOrderReviews.clear();
+    _idAliases.clear();
+  }
+
+  static int? _parseInt(dynamic raw) {
+    if (raw is num) {
+      return raw.toInt();
+    }
+    return int.tryParse(raw?.toString() ?? '');
   }
 
   Future<void> syncFromApi() async {
@@ -72,7 +84,7 @@ class OrdersController extends GetxController {
         final product = Product(
           id: (row['product_id'] ?? '').toString(),
           title: (row['product_title'] ?? '').toString(),
-          price: (row['price'] as num?)?.toInt() ?? 0,
+          price: _parseInt(row['price']) ?? 0,
           condition: 'COD',
           location: (row['product_location'] ?? 'Banjarmasin').toString(),
           categoryId: 'elektronik',
@@ -87,8 +99,8 @@ class OrdersController extends GetxController {
             product: product,
             handoverToken: (row['handover_token'] ?? '').toString(),
             createdLabel: (row['created_at'] ?? 'Hari ini').toString(),
-            buyerId: (row['buyer_id'] as num?)?.toInt(),
-            sellerId: (row['seller_id'] as num?)?.toInt(),
+            buyerId: _parseInt(row['buyer_id']),
+            sellerId: _parseInt(row['seller_id']),
             status: row['status'] == 'completed'
                 ? OrderStatus.completed
                 : OrderStatus.pendingHandover,
@@ -133,22 +145,47 @@ class OrdersController extends GetxController {
     if (client != null &&
         numericIds.isNotEmpty &&
         (client.authToken?.isNotEmpty ?? false)) {
-      unawaited(
-        client
-            .post(
-              '/orders',
-              body: <String, dynamic>{'product_ids': numericIds},
-            )
-            .then((_) => syncFromApi())
-            .catchError((_) {}),
-      );
+      unawaited(_createOrdersRemote(client, created, numericIds));
     }
 
     return created;
   }
 
+  Future<void> _createOrdersRemote(
+    RevoraApiClient client,
+    List<CodOrder> localOrders,
+    List<int> numericProductIds,
+  ) async {
+    try {
+      final response = await client.post(
+        '/orders',
+        body: <String, dynamic>{'product_ids': numericProductIds},
+      );
+      final raw = response['data'];
+      if (raw is List) {
+        for (final row in raw.whereType<Map<String, dynamic>>()) {
+          final serverId = (row['id'] ?? '').toString();
+          final productId = (row['product_id'] ?? '').toString();
+          if (serverId.isEmpty || productId.isEmpty) {
+            continue;
+          }
+          for (final local in localOrders) {
+            if (local.product.id == productId) {
+              _idAliases[local.id] = serverId;
+              break;
+            }
+          }
+        }
+      }
+      await syncFromApi();
+    } catch (_) {
+      // Keep local orders if offline.
+    }
+  }
+
   bool verifyHandoverToken(String orderId, String inputToken) {
-    final target = findById(orderId);
+    final resolvedId = _resolveId(orderId);
+    final target = findById(resolvedId);
     if (target == null || target.isCompleted) {
       return false;
     }
@@ -161,14 +198,14 @@ class OrdersController extends GetxController {
     orders.assignAll(
       orders
           .map(
-            (order) => order.id == orderId
+            (order) => order.id == target.id
                 ? order.copyWith(status: OrderStatus.completed)
                 : order,
           )
           .toList(),
     );
 
-    final numericId = int.tryParse(orderId);
+    final numericId = int.tryParse(target.id);
     final client = _apiClient;
     if (numericId != null &&
         client != null &&
@@ -191,13 +228,15 @@ class OrdersController extends GetxController {
     required int rating,
     String comment = '',
   }) async {
-    final target = findById(orderId);
+    final resolvedId = _resolveId(orderId);
+    final target = findById(resolvedId);
     if (target == null || !target.isCompleted || rating < 1 || rating > 5) {
       return false;
     }
 
+    submittedOrderReviews[target.id] = rating;
     submittedOrderReviews[orderId] = rating;
-    final numericId = int.tryParse(orderId);
+    final numericId = int.tryParse(target.id);
     final client = _apiClient;
     if (numericId != null &&
         client != null &&

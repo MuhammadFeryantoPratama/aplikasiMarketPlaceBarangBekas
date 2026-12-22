@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -29,6 +31,12 @@ class _HandoverQrPageState extends State<HandoverQrPage> {
 
   OrdersController get _controller => Get.find<OrdersController>();
   AuthController get _authController => Get.find<AuthController>();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_controller.syncFromApi());
+  }
 
   @override
   void dispose() {
