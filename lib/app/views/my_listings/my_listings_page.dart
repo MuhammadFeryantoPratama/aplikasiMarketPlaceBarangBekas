@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/main_shell_controller.dart';
 import '../../controllers/orders_controller.dart';
@@ -33,9 +36,24 @@ class MyListingsPage extends StatefulWidget {
 class _MyListingsPageState extends State<MyListingsPage> {
   _MyListingFilter _filter = _MyListingFilter.all;
 
+  AuthController get _authController => Get.find<AuthController>();
   HomeController get _homeController => Get.find<HomeController>();
   MainShellController get _shellController => Get.find<MainShellController>();
   OrdersController get _ordersController => Get.find<OrdersController>();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refreshListings());
+  }
+
+  Future<void> _refreshListings() async {
+    final userId = _authController.currentUser.value?.id;
+    await Future.wait<void>(<Future<void>>[
+      _homeController.syncFromApi(currentUserId: userId),
+      _ordersController.syncFromApi(),
+    ]);
+  }
 
   List<Product> _filtered(List<Product> items) {
     return switch (_filter) {
@@ -145,6 +163,11 @@ class _MyListingsPageState extends State<MyListingsPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           actions: <Widget>[
+            IconButton(
+              tooltip: 'Muat ulang',
+              onPressed: _refreshListings,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(

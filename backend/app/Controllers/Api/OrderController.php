@@ -31,6 +31,11 @@ class OrderController extends ApiController
             ->orderBy('orders.id', 'DESC')
             ->findAll();
 
+        $orders = array_map(
+            fn (array $row): array => $this->formatOrder($row),
+            $orders
+        );
+
         return $this->respondSuccess($orders);
     }
 
@@ -87,7 +92,7 @@ class OrderController extends ApiController
                 ->where('product_id', $productId)
                 ->delete();
 
-            $created[] = $orderModel->find($orderId);
+            $created[] = $this->formatOrder($orderModel->find($orderId));
         }
 
         if ($created === []) {
@@ -145,6 +150,24 @@ class OrderController extends ApiController
             'handover_confirmed_at' => date('Y-m-d H:i:s'),
         ]);
 
-        return $this->respondSuccess($orderModel->find($orderId));
+        return $this->respondSuccess($this->formatOrder($orderModel->find($orderId)));
+    }
+
+    /**
+     * @param array<string, mixed>|null $row
+     * @return array<string, mixed>
+     */
+    private function formatOrder(?array $row): array
+    {
+        if ($row === null) {
+            return [];
+        }
+        $row['id']         = (int) $row['id'];
+        $row['buyer_id']   = (int) $row['buyer_id'];
+        $row['seller_id']  = (int) $row['seller_id'];
+        $row['product_id'] = (int) $row['product_id'];
+        $row['price']      = (int) $row['price'];
+
+        return $row;
     }
 }
